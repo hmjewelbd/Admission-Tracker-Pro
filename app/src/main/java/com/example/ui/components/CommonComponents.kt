@@ -322,6 +322,7 @@ fun GoogleSignInButton(
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onAuthCancelled: () -> Unit = {},
     label: String = "Sign in with Google"
 ) {
     val context = LocalContext.current
@@ -344,7 +345,10 @@ fun GoogleSignInButton(
                     onAuthError(msg)
                 },
                 scope = scope,
-                onAuthCancelled = { isLoading = false }
+                onAuthCancelled = {
+                    isLoading = false
+                    onAuthCancelled()
+                }
             )
         },
         enabled = !isLoading,

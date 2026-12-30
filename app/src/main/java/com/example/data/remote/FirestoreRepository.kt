@@ -7,6 +7,9 @@ import com.example.data.model.EmergencyContact
 import com.example.data.model.TransportRoute
 import com.example.data.model.UniversityCampus
 import com.example.data.model.UserProfile
+import com.example.utils.SUPER_ADMIN_EMAIL
+import com.example.utils.isSuperAdminUser
+import com.example.utils.resolveUserEmail
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -19,7 +22,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.tasks.await
 
-private const val SUPER_ADMIN_EMAIL = "hmjewelbd@gmail.com"
 private val VALID_ID_REGEX = Regex("[^a-zA-Z0-9_\\-]")
 
 class FirestoreRepository(private val db: FirebaseFirestore) {
@@ -163,7 +165,7 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
 
     suspend fun checkIsAdmin(): Boolean {
         val user = auth.currentUser ?: return false
-        if (user.email.equals(SUPER_ADMIN_EMAIL, ignoreCase = true) && user.isEmailVerified) {
+        if (isSuperAdminUser(user)) {
             return true
         }
         return try {
@@ -181,21 +183,38 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
         val user = auth.currentUser ?: return Result.failure(IllegalStateException("Not signed in"))
         val path = "users/${user.uid}"
         return try {
+            val resolvedEmail = resolveUserEmail(user).ifBlank {
+                if (isSuperAdminUser(user)) SUPER_ADMIN_EMAIL else ""
+            }.take(160)
+            val isSuperAdmin = isSuperAdminUser(user)
             val docRef = db.collection("users").document(user.uid)
             val existing = docRef.get().await()
-            val displayName = (user.displayName ?: user.email?.substringBefore("@") ?: "Student").take(100)
-            val email = (user.email ?: "").take(160)
+            val displayName = (user.displayName?.takeIf { it.isNotBlank() }
+                ?: resolvedEmail.substringBefore("@").takeIf { it.isNotBlank() }
+                ?: "Student").take(100)
+
             if (!existing.exists()) {
                 val payload = mapOf(
                     "uid" to user.uid,
-                    "email" to email,
+                    "email" to resolvedEmail,
                     "displayName" to displayName,
-                    "role" to "USER",
+                    "role" to if (isSuperAdmin) "ADMIN" else "USER",
                     "banned" to false,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 docRef.set(payload).await()
+            } else if (isSuperAdmin) {
+                val updatePayload = mutableMapOf<String, Any>(
+                    "displayName" to displayName,
+                    "role" to "ADMIN",
+                    "banned" to false,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (resolvedEmail.isNotBlank()) {
+                    updatePayload["email"] = resolvedEmail
+                }
+                docRef.update(updatePayload).await()
             } else {
                 docRef.update(
                     mapOf(
@@ -203,6 +222,31 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
+            }
+
+            if (isSuperAdmin) {
+                val adminRef = db.collection("admins").document(user.uid)
+                val adminSnap = adminRef.get().await()
+                val adminEmail = resolvedEmail.ifBlank { SUPER_ADMIN_EMAIL }
+                if (!adminSnap.exists()) {
+                    adminRef.set(
+                        mapOf(
+                            "uid" to user.uid,
+                            "email" to adminEmail,
+                            "addedBy" to adminEmail,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                } else {
+                    adminRef.update(
+                        mapOf(
+                            "email" to adminEmail,
+                            "addedBy" to adminEmail,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    ).await()
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -410,7 +454,7 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
         val path = "users/$userId"
         return try {
             val adminUid = requireUserId()
-            val adminEmail = auth.currentUser?.email.orEmpty()
+            val adminEmail = resolveUserEmail(auth.currentUser)
             db.collection("users").document(userId).update(
                 mapOf(
                     "role" to role,
@@ -453,6 +497,10 @@ class FirestoreRepository(private val db: FirebaseFirestore) {
         return try {
             val adminUid = requireUserId()
             require(userId != adminUid) { "Cannot delete active Super Admin profile." }
+            val adminDocRef = db.collection("admins").document(userId)
+            if (adminDocRef.get().await().exists()) {
+                adminDocRef.delete().await()
+            }
             db.collection("users").document(userId).delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {

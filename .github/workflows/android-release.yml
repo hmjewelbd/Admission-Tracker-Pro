@@ -27,12 +27,26 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/cmdline-tools" ]; then
+            SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager 2>/dev/null | head -n 1)"
+            if [ -n "$SDKMANAGER" ]; then
+              yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            fi
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
       - name: Prepare debug keystore
         run: |
-          chmod +x gradlew
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+          fi
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           elif [ ! -f debug.keystore ]; then
@@ -49,15 +63,22 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           mkdir -p release-assets
+          if [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            GRADLE_CMD="./gradlew"
+          else
+            GRADLE_CMD="gradle"
+          fi
+          echo "Using Gradle command: $GRADLE_CMD"
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             export KEYSTORE_PATH="${{ github.workspace }}/my-upload-key.jks"
             echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
-            ./gradlew :app:assembleRelease --no-daemon
+            "$GRADLE_CMD" :app:assembleRelease --no-daemon
             cp app/build/outputs/apk/release/*.apk "release-assets/Admission-Tracker-Pro-release-b${{ github.run_number }}.apk"
           else
-            ./gradlew :app:assembleDebug --no-daemon
+            "$GRADLE_CMD" :app:assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk "release-assets/Admission-Tracker-Pro-b${{ github.run_number }}.apk"
           fi
+          ls -lh release-assets/*.apk
 
       - name: Determine Release Tag
         id: tag

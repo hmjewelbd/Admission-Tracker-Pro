@@ -11,6 +11,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.NoticeEntity
 import com.example.data.local.PreferencesManager
 import com.example.data.remote.LiveWebSyncService
+import com.example.data.remote.configureAppCheck
 import com.example.notifications.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ class AdmissionSyncJobService : JobService() {
     private var activeJob: Job? = null
 
     override fun onStartJob(params: JobParameters?): Boolean {
+        configureAppCheck(applicationContext, null)
         activeJob = CoroutineScope(Dispatchers.IO).launch {
             try {
                 val prefs = PreferencesManager(applicationContext)
@@ -72,6 +74,7 @@ class AdmissionSyncJobService : JobService() {
     companion object {
         fun schedulePeriodicSync(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+            if (scheduler.getPendingJob(SYNC_JOB_ID) != null) return
             val component = ComponentName(context, AdmissionSyncJobService::class.java)
             val jobInfo = JobInfo.Builder(SYNC_JOB_ID, component)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)

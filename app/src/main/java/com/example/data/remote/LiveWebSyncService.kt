@@ -12,6 +12,7 @@ import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.UnknownException
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
@@ -24,13 +25,14 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "LiveWebSyncService"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 
-private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|500|502|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
 private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "unavailable",
@@ -42,6 +44,11 @@ private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
     "rate limit",
     "too many requests",
     "deadline exceeded",
+    "unexpected",
+    "connection",
+    "reset",
+    "eof",
+    "timeout",
 )
 
 class LiveWebSyncService {
@@ -75,6 +82,13 @@ class LiveWebSyncService {
                         "status" to Schema.enumeration(
                             listOf("UPCOMING", "OPEN", "CLOSING_SOON", "CLOSED", "EXAM_SOON")
                         )
+                    ),
+                    optionalProperties = listOf(
+                        "applicationStart",
+                        "applicationFee",
+                        "eligibility",
+                        "officialUrl",
+                        "summary"
                     )
                 ),
                 description = "Extracted admission notices strictly from the supplied HTML text"
@@ -85,7 +99,7 @@ class LiveWebSyncService {
     private fun buildConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = noticeSchema
-        maxOutputTokens = 8192
+        maxOutputTokens = 4096
         thinkingConfig = thinkingConfig {
             thinkingLevel = level
         }
@@ -105,32 +119,87 @@ class LiveWebSyncService {
         )
     }
 
+    private fun causeChain(error: Throwable): Sequence<Throwable> =
+        generateSequence(error) { it.cause }
+
+    private fun isNonTransientSecurityOrRequestError(error: Throwable): Boolean {
+        return causeChain(error).any { t ->
+            val msg = t.message.orEmpty().lowercase()
+            "app check" in msg ||
+                "attestation" in msg ||
+                NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)
+        }
+    }
+
     private fun isTransientAiFailure(e: Exception): Boolean {
+        if (isNonTransientSecurityOrRequestError(e)) return false
         if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (causeChain(e).any { it is IOException }) return true
+        if (e is UnknownException) return true
         if (e is ServerException) {
             val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
-                return false
-            }
             return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
                 TRANSIENT_SERVER_ERROR_PHRASES.any { it in message }
         }
         return false
     }
 
-    private suspend fun <T> runWithFallback(block: suspend (GenerativeModel) -> T): T {
+    private suspend fun extractJsonWithStream(model: GenerativeModel, prompt: String): String {
+        val buffer = StringBuilder()
+        model.generateContentStream(prompt).collect { chunk ->
+            buffer.append(chunk.text.orEmpty())
+        }
+        return buffer.toString()
+    }
+
+    private suspend fun runExtractionWithFallback(prompt: String): String {
+        var primaryError: Exception? = null
         try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
+            return withTimeout(PRIMARY_TIMEOUT_MS) {
+                extractJsonWithStream(primaryModel, prompt)
+            }
         } catch (e: TimeoutCancellationException) {
             currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out; falling back", e)
+            Log.w(TAG, "Primary model timed out; falling back to gemini-3.5-flash-lite", e)
+            primaryError = e
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (!isTransientAiFailure(e)) throw e
-            Log.w(TAG, "Primary model transient failure; falling back", e)
+            val root = causeChain(e).lastOrNull()
+            Log.w(
+                TAG,
+                "Primary model failed (${e.javaClass.simpleName}, cause=${root?.javaClass?.simpleName}: ${root?.message}); falling back",
+                e
+            )
+            primaryError = e
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
+
+        return try {
+            withTimeout(FALLBACK_TIMEOUT_MS) {
+                try {
+                    extractJsonWithStream(fallbackModel, prompt)
+                } catch (streamErr: CancellationException) {
+                    throw streamErr
+                } catch (streamErr: Exception) {
+                    if (streamErr is UnknownException && !isNonTransientSecurityOrRequestError(streamErr)) {
+                        Log.w(TAG, "Fallback stream failed with UnknownException; retrying unary generateContent", streamErr)
+                        fallbackModel.generateContent(prompt).text.orEmpty()
+                    } else {
+                        throw streamErr
+                    }
+                }
+            }
+        } catch (fallbackErr: TimeoutCancellationException) {
+            throw fallbackErr
+        } catch (fallbackErr: CancellationException) {
+            throw fallbackErr
+        } catch (fallbackErr: Exception) {
+            if (primaryError != null && fallbackErr.suppressed.none { it === primaryError }) {
+                fallbackErr.addSuppressed(primaryError)
+            }
+            throw fallbackErr
+        }
     }
 
     private suspend fun fetchCleanText(url: String): String = withContext(Dispatchers.IO) {
@@ -143,12 +212,29 @@ class LiveWebSyncService {
                 throw IllegalStateException("HTTP ${resp.code} fetching $url")
             }
             val html = resp.body?.string().orEmpty()
-            html.replace(Regex("(?is)<script.*?>.*?</script>"), " ")
-                .replace(Regex("(?is)<style.*?>.*?</style>"), " ")
+            html.replace(Regex("(?is)<(script|style|noscript|svg|header|footer|nav).*?>.*?</\\1>"), " ")
                 .replace(Regex("<[^>]+>"), " ")
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&ndash;", "-")
                 .replace(Regex("\\s+"), " ")
                 .trim()
-                .take(18_000)
+                .take(12_000)
+        }
+    }
+
+    private fun formatReadableError(e: Exception): String {
+        val root = causeChain(e).lastOrNull() ?: e
+        val msg = causeChain(e).mapNotNull { it.message?.takeIf(String::isNotBlank) }.joinToString(" | ")
+        return when {
+            "app check" in msg.lowercase() || "403" in msg ->
+                "Firebase App Check attestation error (403). Please update or verify app configuration."
+            causeChain(e).any { it is IOException } ->
+                "Network connection interrupted during live sync (${root.javaClass.simpleName}). Offline cache remains active."
+            root !== e && !root.message.isNullOrBlank() ->
+                "Live sync failed (${root.javaClass.simpleName}): ${root.message}"
+            else ->
+                e.localizedMessage ?: "Live sync failed (${e.javaClass.simpleName})."
         }
     }
 
@@ -164,7 +250,7 @@ class LiveWebSyncService {
                 try {
                     val text = fetchCleanText(url)
                     if (text.length > 80) {
-                        fetchedSnippets += url to text.take(8_000)
+                        fetchedSnippets += url to text.take(4_500)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -194,13 +280,7 @@ class LiveWebSyncService {
                 $combinedInput
             """.trimIndent()
 
-            val jsonString = runWithFallback { model ->
-                val buffer = StringBuilder()
-                model.generateContentStream(prompt).collect { chunk ->
-                    buffer.append(chunk.text.orEmpty())
-                }
-                buffer.toString()
-            }
+            val jsonString = runExtractionWithFallback(prompt)
 
             if (jsonString.isBlank()) {
                 return Result.failure(IllegalStateException("Empty response from AI parser."))
@@ -243,8 +323,9 @@ class LiveWebSyncService {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Live web sync failed", e)
-            Result.failure(e)
+            val readable = formatReadableError(e)
+            Log.e(TAG, "Live web sync failed: $readable", e)
+            Result.failure(IllegalStateException(readable, e))
         }
     }
 }

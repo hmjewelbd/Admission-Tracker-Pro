@@ -190,3 +190,39 @@ test("User profile self-registration prevents role escalation and isolates cross
   }));
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("bookmarks").get());
 });
+
+test("Super Admin (case-insensitive email) can bootstrap ADMIN user profile and /admins record", async () => {
+  const now = new Date(Date.now() - 10000);
+  const superAdminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: "HMJewelBD@gmail.com", email_verified: true })
+    .firestore();
+
+  await assertSucceeds(superAdminDb.collection("users").doc(ADMIN_UID).set({
+    uid: ADMIN_UID,
+    email: "hmjewelbd@gmail.com",
+    displayName: "HM Jewel",
+    role: "ADMIN",
+    banned: false,
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  await assertSucceeds(superAdminDb.collection("admins").doc(ADMIN_UID).set({
+    uid: ADMIN_UID,
+    email: "hmjewelbd@gmail.com",
+    addedBy: "hmjewelbd@gmail.com",
+    createdAt: now,
+    updatedAt: now,
+  }));
+
+  await assertSucceeds(superAdminDb.collection("users").doc(ADMIN_UID).update({
+    displayName: "Super Admin Jewel",
+    email: "hmjewelbd@gmail.com",
+    role: "ADMIN",
+    banned: false,
+    updatedAt: new Date(Date.now() - 1000),
+  }));
+
+  await assertSucceeds(superAdminDb.collection("notices").doc("ru_admin_test").set(validNoticePayload(now)));
+});
+

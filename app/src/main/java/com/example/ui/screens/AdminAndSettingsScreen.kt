@@ -41,7 +41,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +67,11 @@ import com.example.ui.AuthUiState
 import com.example.ui.WebSyncState
 import com.example.ui.components.GoogleSignInButton
 import com.example.utils.DateUtils
+import com.example.utils.SUPER_ADMIN_EMAIL
+import com.example.utils.attemptAutoSignIn
+import com.example.utils.resolveUserEmail
 import com.example.utils.signOutGoogle
+import com.example.utils.switchGoogleAccount
 
 @Composable
 fun AdminAndSettingsScreen(
@@ -103,7 +109,23 @@ fun AdminAndSettingsScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
     var authError by remember { mutableStateOf<String?>(null) }
+    var isSwitchingAccount by remember { mutableStateOf(false) }
     var adminTab by remember { mutableIntStateOf(0) } // 0=Notices, 1=Campuses, 2=Transit, 3=Contacts, 4=Users
+
+    LaunchedEffect(Unit) {
+        if (authState.user == null) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                onAuthSuccess = {
+                    authError = null
+                    onAuthRefresh()
+                },
+                onUnauthenticated = {},
+                scope = scope
+            )
+        }
+    }
 
     var editingNotice by remember { mutableStateOf<AdmissionNotice?>(null) }
     var showNoticeDialog by remember { mutableStateOf(false) }
@@ -224,7 +246,7 @@ fun AdminAndSettingsScreen(
 
                     if (authState.user == null) {
                         Text(
-                            text = "সাধারণ শিক্ষার্থীদের লগইনের প্রয়োজন নেই। তথ্য পরিবর্তন, সংযোজন ও ইউজার ম্যানেজমেন্টের জন্য সুপার এডমিন গুগল দিয়ে সাইন-ইন করুন।",
+                            text = "সাধারণ শিক্ষার্থীদের লগইনের প্রয়োজন নেই। তথ্য পরিবর্তন, সংযোজন ও ইউজার ম্যানেজমেন্টের জন্য সুপার এডমিন ($SUPER_ADMIN_EMAIL) গুগল দিয়ে সাইন-ইন করুন।",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -234,6 +256,9 @@ fun AdminAndSettingsScreen(
                                 onAuthRefresh()
                             },
                             onAuthError = { msg -> authError = msg },
+                            onAuthCancelled = {
+                                authError = "সাইন-ইন বাতিল করা হয়েছে। আবার চেষ্টা করতে বাটনে ট্যাপ করুন।"
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (authError != null) {
@@ -244,6 +269,7 @@ fun AdminAndSettingsScreen(
                             )
                         }
                     } else {
+                        val resolvedEmail = resolveUserEmail(authState.user)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -251,12 +277,13 @@ fun AdminAndSettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = authState.user.displayName ?: "Signed In",
+                                    text = authState.user.displayName?.takeIf { it.isNotBlank() }
+                                        ?: resolvedEmail.substringBefore("@").ifBlank { "Signed In" },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = authState.user.email.orEmpty(),
+                                    text = resolvedEmail,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -273,16 +300,76 @@ fun AdminAndSettingsScreen(
                                     )
                                 }
                             }
-                            IconButton(
-                                onClick = {
-                                    signOutGoogle(credentialManager, scope) {
-                                        onAuthRefresh()
-                                    }
-                                },
-                                modifier = Modifier.testTag("sign_out_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Sign out")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { onAuthRefresh() },
+                                    modifier = Modifier.testTag("refresh_auth_button")
+                                ) {
+                                    Icon(Icons.Outlined.Refresh, contentDescription = "Verify admin status")
+                                }
+                                IconButton(
+                                    onClick = {
+                                        authError = null
+                                        signOutGoogle(credentialManager, scope) {
+                                            onAuthRefresh()
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("sign_out_button")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Sign out")
+                                }
                             }
+                        }
+
+                        if (!authState.isAdmin) {
+                            Text(
+                                text = "সুপার এডমিন প্যানেল খুলতে $SUPER_ADMIN_EMAIL অ্যাকাউন্ট দিয়ে সাইন-ইন করুন।",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    isSwitchingAccount = true
+                                    authError = null
+                                    switchGoogleAccount(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        onAuthSuccess = {
+                                            isSwitchingAccount = false
+                                            onAuthRefresh()
+                                        },
+                                        onAuthError = { msg ->
+                                            isSwitchingAccount = false
+                                            authError = msg
+                                        },
+                                        scope = scope,
+                                        onAuthCancelled = {
+                                            isSwitchingAccount = false
+                                            authError = "অ্যাকাউন্ট পরিবর্তন বাতিল হয়েছে।"
+                                        }
+                                    )
+                                },
+                                enabled = !isSwitchingAccount,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("switch_google_account_button")
+                            ) {
+                                if (isSwitchingAccount) {
+                                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text("অন্য Google অ্যাকাউন্টে লগইন করুন")
+                            }
+                        }
+
+                        if (authError != null) {
+                            Text(
+                                text = authError.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
                         }
                     }
                 }

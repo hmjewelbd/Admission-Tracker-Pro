@@ -25,6 +25,8 @@ import com.example.notifications.ReminderScheduler
 import com.example.utils.DateUtils
 import com.example.utils.PdfExportResult
 import com.example.utils.PdfNoticeExporter
+import com.example.utils.isSuperAdminUser
+import com.example.utils.resolveUserEmail
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -42,6 +44,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private const val TAG = "AdmissionVM"
 
@@ -69,6 +73,7 @@ class AdmissionViewModel(
     private val dao = database.admissionDao()
     private val auth = Firebase.auth
     private var adminUsersJob: Job? = null
+    private val authSyncMutex = Mutex()
 
     val themeMode: StateFlow<ThemeMode> = prefs.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), ThemeMode.SYSTEM)
@@ -135,7 +140,12 @@ class AdmissionViewModel(
         }.sortedBy { DateUtils.daysUntil(it.applicationDeadline)?.let { d -> if (d < 0) 9999L else d } ?: 9998L }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    private val _authState = MutableStateFlow(AuthUiState(user = auth.currentUser))
+    private val _authState = MutableStateFlow(
+        AuthUiState(
+            user = auth.currentUser,
+            isAdmin = isSuperAdminUser(auth.currentUser)
+        )
+    )
     val authState: StateFlow<AuthUiState> = _authState.asStateFlow()
 
     private val _syncState = MutableStateFlow(WebSyncState())
@@ -152,14 +162,18 @@ class AdmissionViewModel(
 
     private val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
         val user = firebaseAuth.currentUser
-        _authState.value = _authState.value.copy(user = user)
         if (user != null) {
+            val isSuperAdmin = isSuperAdminUser(user)
+            _authState.value = _authState.value.copy(
+                user = user,
+                isAdmin = isSuperAdmin || _authState.value.isAdmin
+            )
             refreshUserAndAdminStatus()
         } else {
             adminUsersJob?.cancel()
             adminUsersJob = null
             _managedUsers.value = emptyList()
-            _authState.value = AuthUiState(user = null, isAdmin = false)
+            _authState.value = AuthUiState(user = null, isAdmin = false, statusMessage = null)
         }
     }
 
@@ -169,9 +183,6 @@ class AdmissionViewModel(
             startFirestoreCatalogSync()
         }
         auth.addAuthStateListener(authListener)
-        if (auth.currentUser != null) {
-            refreshUserAndAdminStatus()
-        }
     }
 
     private fun startFirestoreCatalogSync() {
@@ -223,17 +234,39 @@ class AdmissionViewModel(
 
     fun refreshUserAndAdminStatus() {
         viewModelScope.launch {
-            firestoreRepo.upsertUserProfileOnSignIn()
-            val isAdmin = firestoreRepo.checkIsAdmin()
-            _authState.value = _authState.value.copy(
-                user = auth.currentUser,
-                isAdmin = isAdmin
-            )
-            if (isAdmin) {
-                startAdminUsersListener()
-            } else {
-                adminUsersJob?.cancel()
-                _managedUsers.value = emptyList()
+            authSyncMutex.withLock {
+                val user = auth.currentUser
+                if (user == null) {
+                    adminUsersJob?.cancel()
+                    adminUsersJob = null
+                    _managedUsers.value = emptyList()
+                    _authState.value = AuthUiState(user = null, isAdmin = false, statusMessage = null)
+                    return@withLock
+                }
+                val profileResult = firestoreRepo.upsertUserProfileOnSignIn()
+                val isAdmin = firestoreRepo.checkIsAdmin()
+                val email = resolveUserEmail(user)
+                val statusMsg = when {
+                    isAdmin && profileResult.isFailure ->
+                        "Super Admin active ($email). Cloud profile sync pending."
+                    isAdmin ->
+                        "Super Admin verified ($email)"
+                    profileResult.isFailure ->
+                        profileResult.exceptionOrNull()?.localizedMessage
+                    else -> null
+                }
+                _authState.value = _authState.value.copy(
+                    user = auth.currentUser ?: user,
+                    isAdmin = isAdmin,
+                    statusMessage = statusMsg
+                )
+                if (isAdmin) {
+                    startAdminUsersListener()
+                } else {
+                    adminUsersJob?.cancel()
+                    adminUsersJob = null
+                    _managedUsers.value = emptyList()
+                }
             }
         }
     }
