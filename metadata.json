@@ -1,0 +1,6 @@
+{
+  "name": "Admission Tracker Pro",
+  "description": "Smart university admission calendar, deadline alerts, offline notice tracker, PDF export, campus map locator, Rajshahi transport guide, and cloud admin sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

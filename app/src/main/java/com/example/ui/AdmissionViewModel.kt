@@ -1,0 +1,523 @@
+package com.example.ui
+
+import android.content.Context
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.AppDatabase
+import com.example.data.local.BookmarkEntity
+import com.example.data.local.ContactEntity
+import com.example.data.local.NoticeEntity
+import com.example.data.local.PreferencesManager
+import com.example.data.local.ReminderEntity
+import com.example.data.local.TransportEntity
+import com.example.data.local.UniversityEntity
+import com.example.data.model.AdmissionNotice
+import com.example.data.model.EmergencyContact
+import com.example.data.model.ThemeMode
+import com.example.data.model.TransportRoute
+import com.example.data.model.UniversityCampus
+import com.example.data.model.UserProfile
+import com.example.data.remote.FirestoreRepository
+import com.example.data.remote.LiveWebSyncService
+import com.example.notifications.NotificationHelper
+import com.example.notifications.ReminderScheduler
+import com.example.utils.DateUtils
+import com.example.utils.PdfExportResult
+import com.example.utils.PdfNoticeExporter
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+private const val TAG = "AdmissionVM"
+
+data class AuthUiState(
+    val user: FirebaseUser? = null,
+    val isAdmin: Boolean = false,
+    val statusMessage: String? = null
+)
+
+data class WebSyncState(
+    val syncing: Boolean = false,
+    val cloudConnected: Boolean = false,
+    val lastMessage: String? = null,
+    val discoveredCount: Int = 0
+)
+
+class AdmissionViewModel(
+    private val appContext: Context,
+    private val database: AppDatabase,
+    private val firestoreRepo: FirestoreRepository,
+    private val liveWebSync: LiveWebSyncService,
+    private val prefs: PreferencesManager
+) : ViewModel() {
+
+    private val dao = database.admissionDao()
+    private val auth = Firebase.auth
+    private var adminUsersJob: Job? = null
+
+    val themeMode: StateFlow<ThemeMode> = prefs.themeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), ThemeMode.SYSTEM)
+
+    val autoSyncEnabled: StateFlow<Boolean> = prefs.autoSyncEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+
+    val notificationsEnabled: StateFlow<Boolean> = prefs.notificationsEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+
+    val lastSyncMillis: StateFlow<Long> = prefs.lastSyncMillis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0L)
+
+    val notices: StateFlow<List<AdmissionNotice>> = dao.observeNotices()
+        .map { list -> list.map { it.toDomain() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val universities: StateFlow<List<UniversityCampus>> = dao.observeUniversities()
+        .map { list -> list.map { it.toDomain() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val transportRoutes: StateFlow<List<TransportRoute>> = dao.observeTransportRoutes()
+        .map { list -> list.map { it.toDomain() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val emergencyContacts: StateFlow<List<EmergencyContact>> = dao.observeContacts()
+        .map { list -> list.map { it.toDomain() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val bookmarkedIds: StateFlow<Set<String>> = dao.observeBookmarks()
+        .map { list -> list.map { it.noticeId }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptySet())
+
+    val reminders: StateFlow<List<ReminderEntity>> = dao.observeReminders()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _selectedCategory = MutableStateFlow("ALL")
+    val selectedCategory: StateFlow<String> = _selectedCategory.asStateFlow()
+
+    private val _onlyBookmarked = MutableStateFlow(false)
+    val onlyBookmarked: StateFlow<Boolean> = _onlyBookmarked.asStateFlow()
+
+    val filteredNotices: StateFlow<List<AdmissionNotice>> = combine(
+        notices,
+        bookmarkedIds,
+        _searchQuery,
+        _selectedCategory,
+        _onlyBookmarked
+    ) { all, bookmarks, query, cat, bookmarkedOnly ->
+        val q = query.trim().lowercase()
+        all.filter { item ->
+            val matchesBookmarked = !bookmarkedOnly || item.id in bookmarks
+            val matchesCategory = cat == "ALL" || item.category.equals(cat, ignoreCase = true)
+            val matchesQuery = q.isBlank() ||
+                item.title.lowercase().contains(q) ||
+                item.universityName.lowercase().contains(q) ||
+                item.universityShort.lowercase().contains(q) ||
+                item.unit.lowercase().contains(q) ||
+                item.summary.lowercase().contains(q)
+            matchesBookmarked && matchesCategory && matchesQuery
+        }.sortedBy { DateUtils.daysUntil(it.applicationDeadline)?.let { d -> if (d < 0) 9999L else d } ?: 9998L }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    private val _authState = MutableStateFlow(AuthUiState(user = auth.currentUser))
+    val authState: StateFlow<AuthUiState> = _authState.asStateFlow()
+
+    private val _syncState = MutableStateFlow(WebSyncState())
+    val syncState: StateFlow<WebSyncState> = _syncState.asStateFlow()
+
+    private val _managedUsers = MutableStateFlow<List<UserProfile>>(emptyList())
+    val managedUsers: StateFlow<List<UserProfile>> = _managedUsers.asStateFlow()
+
+    private val _uiBannerMessage = MutableStateFlow<String?>(null)
+    val uiBannerMessage: StateFlow<String?> = _uiBannerMessage.asStateFlow()
+
+    private val _exportedPdf = MutableStateFlow<PdfExportResult?>(null)
+    val exportedPdf: StateFlow<PdfExportResult?> = _exportedPdf.asStateFlow()
+
+    private val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        val user = firebaseAuth.currentUser
+        _authState.value = _authState.value.copy(user = user)
+        if (user != null) {
+            refreshUserAndAdminStatus()
+        } else {
+            adminUsersJob?.cancel()
+            adminUsersJob = null
+            _managedUsers.value = emptyList()
+            _authState.value = AuthUiState(user = null, isAdmin = false)
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            database.ensureSeeded()
+            startFirestoreCatalogSync()
+        }
+        auth.addAuthStateListener(authListener)
+        if (auth.currentUser != null) {
+            refreshUserAndAdminStatus()
+        }
+    }
+
+    private fun startFirestoreCatalogSync() {
+        viewModelScope.launch {
+            firestoreRepo.observeNotices()
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    Log.w(TAG, "Cloud notices sync paused (offline fallback active): ${error.message}")
+                    _syncState.value = _syncState.value.copy(cloudConnected = false)
+                }
+                .collect { cloudList ->
+                    _syncState.value = _syncState.value.copy(cloudConnected = true)
+                    if (cloudList.isNotEmpty()) {
+                        dao.upsertNotices(cloudList.map { NoticeEntity.fromDomain(it) })
+                    }
+                }
+        }
+        viewModelScope.launch {
+            firestoreRepo.observeUniversities()
+                .catch { error ->
+                    if (error is CancellationException && generateSequence<Throwable>(error) { it.cause }.none { it is FirebaseFirestoreException }) throw error
+                }
+                .collect { list ->
+                    if (list.isNotEmpty()) dao.upsertUniversities(list.map { UniversityEntity.fromDomain(it) })
+                }
+        }
+        viewModelScope.launch {
+            firestoreRepo.observeTransportRoutes()
+                .catch { error ->
+                    if (error is CancellationException && generateSequence<Throwable>(error) { it.cause }.none { it is FirebaseFirestoreException }) throw error
+                }
+                .collect { list ->
+                    if (list.isNotEmpty()) dao.upsertTransportRoutes(list.map { TransportEntity.fromDomain(it) })
+                }
+        }
+        viewModelScope.launch {
+            firestoreRepo.observeEmergencyContacts()
+                .catch { error ->
+                    if (error is CancellationException && generateSequence<Throwable>(error) { it.cause }.none { it is FirebaseFirestoreException }) throw error
+                }
+                .collect { list ->
+                    if (list.isNotEmpty()) dao.upsertContacts(list.map { ContactEntity.fromDomain(it) })
+                }
+        }
+    }
+
+    fun refreshUserAndAdminStatus() {
+        viewModelScope.launch {
+            firestoreRepo.upsertUserProfileOnSignIn()
+            val isAdmin = firestoreRepo.checkIsAdmin()
+            _authState.value = _authState.value.copy(
+                user = auth.currentUser,
+                isAdmin = isAdmin
+            )
+            if (isAdmin) {
+                startAdminUsersListener()
+            } else {
+                adminUsersJob?.cancel()
+                _managedUsers.value = emptyList()
+            }
+        }
+    }
+
+    private fun startAdminUsersListener() {
+        adminUsersJob?.cancel()
+        adminUsersJob = viewModelScope.launch {
+            firestoreRepo.observeAllUsers()
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    Log.w(TAG, "Admin users list error: ${error.message}")
+                }
+                .collect { users ->
+                    _managedUsers.value = users
+                }
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun selectCategory(category: String) {
+        _selectedCategory.value = category
+    }
+
+    fun toggleOnlyBookmarked() {
+        _onlyBookmarked.value = !_onlyBookmarked.value
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { prefs.setThemeMode(mode) }
+    }
+
+    fun setAutoSync(enabled: Boolean) {
+        viewModelScope.launch { prefs.setAutoSyncEnabled(enabled) }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.setNotificationsEnabled(enabled) }
+    }
+
+    fun toggleBookmark(notice: AdmissionNotice) {
+        viewModelScope.launch {
+            val isCurrentlyBookmarked = notice.id in bookmarkedIds.value
+            if (isCurrentlyBookmarked) {
+                dao.deleteBookmark(notice.id)
+            } else {
+                dao.upsertBookmark(BookmarkEntity(noticeId = notice.id))
+            }
+            if (auth.currentUser != null) {
+                firestoreRepo.syncBookmarkToCloud(notice, !isCurrentlyBookmarked)
+            }
+        }
+    }
+
+    fun setReminder(notice: AdmissionNotice, daysBefore: Int) {
+        viewModelScope.launch {
+            val entity = ReminderScheduler.schedule(appContext, notice, daysBefore)
+            dao.upsertReminder(entity)
+            _uiBannerMessage.value = "Reminder set for ${notice.universityShort} ($daysBefore day(s) before deadline)"
+        }
+    }
+
+    fun removeReminder(noticeId: String) {
+        viewModelScope.launch {
+            ReminderScheduler.cancelAlarm(appContext, noticeId)
+            dao.deleteReminder(noticeId)
+            _uiBannerMessage.value = "Reminder removed"
+        }
+    }
+
+    fun exportNoticePdf(notice: AdmissionNotice) {
+        viewModelScope.launch {
+            val result = PdfNoticeExporter.exportNoticePdf(appContext, notice)
+            result.onSuccess { exported ->
+                _exportedPdf.value = exported
+                _uiBannerMessage.value = "PDF saved: ${exported.displayPath}"
+            }.onFailure { err ->
+                _uiBannerMessage.value = "PDF export failed: ${err.localizedMessage}"
+            }
+        }
+    }
+
+    fun clearExportedPdf() {
+        _exportedPdf.value = null
+    }
+
+    fun clearBannerMessage() {
+        _uiBannerMessage.value = null
+    }
+
+    fun syncFromWebsites(publishToCloudIfAdmin: Boolean = false) {
+        if (_syncState.value.syncing) return
+        viewModelScope.launch {
+            _syncState.value = _syncState.value.copy(syncing = true, lastMessage = null)
+            val result = liveWebSync.syncFromAdmissionWebsites()
+            result.onSuccess { fetched ->
+                val existingIds = dao.observeNotices().first().map { it.id }.toSet()
+                val newOnes = fetched.filter { it.id !in existingIds }
+                if (fetched.isNotEmpty()) {
+                    dao.upsertNotices(fetched.map { NoticeEntity.fromDomain(it) })
+                    if (publishToCloudIfAdmin && _authState.value.isAdmin) {
+                        fetched.forEach { firestoreRepo.upsertNotice(it) }
+                    }
+                    if (newOnes.isNotEmpty() && notificationsEnabled.value) {
+                        val first = newOnes.first()
+                        NotificationHelper.showNotification(
+                            context = appContext,
+                            channelId = NotificationHelper.CHANNEL_ALERTS,
+                            notificationId = first.id.hashCode(),
+                            title = "নতুন ভর্তি বিজ্ঞপ্তি: ${first.universityShort}",
+                            body = "${first.title} — শেষ তারিখ: ${first.applicationDeadline}"
+                        )
+                    }
+                }
+                prefs.updateLastSyncMillis()
+                val msg = if (fetched.isEmpty()) {
+                    "Checked admission-calendar.com — your offline cache is up to date."
+                } else {
+                    "Synced ${fetched.size} notices from admission-calendar.com (${newOnes.size} new)."
+                }
+                _syncState.value = _syncState.value.copy(
+                    syncing = false,
+                    lastMessage = msg,
+                    discoveredCount = newOnes.size
+                )
+                _uiBannerMessage.value = msg
+            }.onFailure { err ->
+                val msg = err.localizedMessage ?: "Live web sync unavailable offline."
+                _syncState.value = _syncState.value.copy(syncing = false, lastMessage = msg)
+                _uiBannerMessage.value = msg
+            }
+        }
+    }
+
+    // --- Super Admin Cloud CRUD ---
+
+    fun seedCloudCatalogFromLocal() {
+        viewModelScope.launch {
+            if (!_authState.value.isAdmin) return@launch
+            _syncState.value = _syncState.value.copy(syncing = true)
+            var count = 0
+            notices.value.forEach { if (firestoreRepo.upsertNotice(it).isSuccess) count++ }
+            universities.value.forEach { firestoreRepo.upsertUniversity(it) }
+            transportRoutes.value.forEach { firestoreRepo.upsertTransportRoute(it) }
+            emergencyContacts.value.forEach { firestoreRepo.upsertEmergencyContact(it) }
+            _syncState.value = _syncState.value.copy(syncing = false)
+            _uiBannerMessage.value = "Cloud synced ($count notices & full directory published)."
+        }
+    }
+
+    fun adminSaveNotice(notice: AdmissionNotice) {
+        viewModelScope.launch {
+            val id = notice.id.ifBlank { "${notice.universityShort.lowercase().replace(Regex("[^a-z0-9]"), "_")}_${System.currentTimeMillis()}" }
+            val withId = notice.copy(id = id)
+            val res = firestoreRepo.upsertNotice(withId)
+            res.onSuccess {
+                dao.upsertNotices(listOf(NoticeEntity.fromDomain(withId)))
+                if (notificationsEnabled.value) {
+                    NotificationHelper.showNotification(
+                        context = appContext,
+                        channelId = NotificationHelper.CHANNEL_ALERTS,
+                        notificationId = id.hashCode(),
+                        title = "নোটিশ আপডেট: ${withId.universityShort}",
+                        body = "${withId.title} • Deadline: ${withId.applicationDeadline}"
+                    )
+                }
+                _uiBannerMessage.value = "Notice published to cloud."
+            }.onFailure {
+                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminDeleteNotice(noticeId: String) {
+        viewModelScope.launch {
+            firestoreRepo.deleteNotice(noticeId).onSuccess {
+                dao.deleteNoticeById(noticeId)
+                _uiBannerMessage.value = "Notice deleted from cloud."
+            }.onFailure {
+                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminSaveUniversity(campus: UniversityCampus) {
+        viewModelScope.launch {
+            val id = campus.id.ifBlank { campus.shortName.lowercase().replace(Regex("[^a-z0-9]"), "_") }
+            val withId = campus.copy(id = id)
+            firestoreRepo.upsertUniversity(withId).onSuccess {
+                dao.upsertUniversities(listOf(UniversityEntity.fromDomain(withId)))
+                _uiBannerMessage.value = "Campus saved to cloud."
+            }.onFailure {
+                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminDeleteUniversity(id: String) {
+        viewModelScope.launch {
+            firestoreRepo.deleteUniversity(id).onSuccess {
+                dao.deleteUniversityById(id)
+                _uiBannerMessage.value = "Campus removed."
+            }.onFailure {
+                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminSaveTransportRoute(route: TransportRoute) {
+        viewModelScope.launch {
+            val id = route.id.ifBlank { "route_${System.currentTimeMillis()}" }
+            val withId = route.copy(id = id)
+            firestoreRepo.upsertTransportRoute(withId).onSuccess {
+                dao.upsertTransportRoutes(listOf(TransportEntity.fromDomain(withId)))
+                _uiBannerMessage.value = "Transport route saved."
+            }.onFailure {
+                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminDeleteTransportRoute(id: String) {
+        viewModelScope.launch {
+            firestoreRepo.deleteTransportRoute(id).onSuccess {
+                dao.deleteTransportById(id)
+                _uiBannerMessage.value = "Transport route removed."
+            }.onFailure {
+                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminSaveContact(contact: EmergencyContact) {
+        viewModelScope.launch {
+            val id = contact.id.ifBlank { "contact_${System.currentTimeMillis()}" }
+            val withId = contact.copy(id = id)
+            firestoreRepo.upsertEmergencyContact(withId).onSuccess {
+                dao.upsertContacts(listOf(ContactEntity.fromDomain(withId)))
+                _uiBannerMessage.value = "Contact saved."
+            }.onFailure {
+                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminDeleteContact(id: String) {
+        viewModelScope.launch {
+            firestoreRepo.deleteEmergencyContact(id).onSuccess {
+                dao.deleteContactById(id)
+                _uiBannerMessage.value = "Contact removed."
+            }.onFailure {
+                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminUpdateUser(uid: String, role: String, banned: Boolean) {
+        viewModelScope.launch {
+            firestoreRepo.updateUserManagement(uid, role, banned).onSuccess {
+                _uiBannerMessage.value = "User permissions updated."
+            }.onFailure {
+                _uiBannerMessage.value = "User update failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    fun adminDeleteUser(uid: String) {
+        viewModelScope.launch {
+            firestoreRepo.deleteUserProfile(uid).onSuccess {
+                _uiBannerMessage.value = "User profile removed."
+            }.onFailure {
+                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        auth.removeAuthStateListener(authListener)
+        adminUsersJob?.cancel()
+    }
+}

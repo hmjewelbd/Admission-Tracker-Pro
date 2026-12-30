@@ -1,0 +1,350 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'hmjewelbd@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['GENERAL', 'ENGINEERING', 'MEDICAL', 'GST', 'AGRICULTURE', 'SCIENCE_TECH', 'PRIVATE'];
+    }
+
+    function isValidNoticeStatus(status) {
+      return status in ['UPCOMING', 'OPEN', 'CLOSING_SOON', 'CLOSED', 'EXAM_SOON'];
+    }
+
+    function isValidAdmissionNotice(data) {
+      return data.universityId is string && data.universityId.size() >= 1 && data.universityId.size() <= 64 &&
+             data.universityName is string && data.universityName.size() >= 2 && data.universityName.size() <= 120 &&
+             data.universityShort is string && data.universityShort.size() >= 1 && data.universityShort.size() <= 24 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 200 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 80 &&
+             data.category is string && isValidCategory(data.category) &&
+             data.applicationStart is string && data.applicationStart.size() <= 40 &&
+             data.applicationDeadline is string && data.applicationDeadline.size() >= 1 && data.applicationDeadline.size() <= 40 &&
+             data.examDate is string && data.examDate.size() >= 1 && data.examDate.size() <= 60 &&
+             data.applicationFee is string && data.applicationFee.size() <= 40 &&
+             data.eligibility is string && data.eligibility.size() <= 500 &&
+             data.officialUrl is string && data.officialUrl.size() <= 300 &&
+             data.sourceUrl is string && data.sourceUrl.size() <= 300 &&
+             data.summary is string && data.summary.size() <= 800 &&
+             data.status is string && isValidNoticeStatus(data.status);
+    }
+
+    function isValidUniversityCampus(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 24 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+             data.category is string && isValidCategory(data.category) &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.address is string && data.address.size() >= 2 && data.address.size() <= 250 &&
+             data.website is string && data.website.size() <= 250 &&
+             data.departments is list && data.departments.size() <= 40 &&
+             (data.departments.size() == 0 || data.departments[0] is string);
+    }
+
+    function isValidTransportRoute(data) {
+      return data.originCity is string && data.originCity.size() >= 2 && data.originCity.size() <= 60 &&
+             data.destinationCity is string && data.destinationCity.size() >= 2 && data.destinationCity.size() <= 60 &&
+             data.universityName is string && data.universityName.size() >= 2 && data.universityName.size() <= 120 &&
+             data.mode in ['TRAIN', 'BUS'] &&
+             data.carrierName is string && data.carrierName.size() >= 2 && data.carrierName.size() <= 120 &&
+             data.departurePoint is string && data.departurePoint.size() >= 2 && data.departurePoint.size() <= 120 &&
+             data.schedule is string && data.schedule.size() >= 2 && data.schedule.size() <= 160 &&
+             data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 50 &&
+             data.fareRange is string && data.fareRange.size() >= 1 && data.fareRange.size() <= 60 &&
+             data.notes is string && data.notes.size() <= 300;
+    }
+
+    function isValidEmergencyContact(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 120 &&
+             data.category in ['ADMISSION', 'EMERGENCY', 'TRANSIT', 'MEDICAL'] &&
+             data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 40 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.hours is string && data.hours.size() <= 80;
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.role in ['USER', 'ADMIN'] &&
+             data.banned is bool;
+    }
+
+    function isValidUserBookmark(data) {
+      return data.noticeId is string && data.noticeId.size() >= 1 && data.noticeId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.universityShort is string && data.universityShort.size() >= 1 && data.universityShort.size() <= 24 &&
+             data.applicationDeadline is string && data.applicationDeadline.size() >= 1 && data.applicationDeadline.size() <= 40;
+    }
+
+    function isValidUserReminder(data) {
+      return data.noticeId is string && data.noticeId.size() >= 1 && data.noticeId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.triggerAtMillis is int && data.triggerAtMillis >= 0 &&
+             data.daysBefore is int && data.daysBefore >= 0 && data.daysBefore <= 365 &&
+             data.enabled is bool;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128;
+    }
+
+    // Publicly readable catalog (no login required for general students), Super Admin writable
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+                       isValidId(noticeId) &&
+                       incoming().keys().hasAll([
+                         'universityId', 'universityName', 'universityShort', 'title', 'unit', 'category',
+                         'applicationStart', 'applicationDeadline', 'examDate', 'applicationFee',
+                         'eligibility', 'officialUrl', 'sourceUrl', 'summary', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'universityId', 'universityName', 'universityShort', 'title', 'unit', 'category',
+                         'applicationStart', 'applicationDeadline', 'examDate', 'applicationFee',
+                         'eligibility', 'officialUrl', 'sourceUrl', 'summary', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAdmissionNotice(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+                       isValidId(noticeId) &&
+                       isValidAdmissionNotice(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'universityId', 'universityName', 'universityShort', 'title', 'unit', 'category',
+                         'applicationStart', 'applicationDeadline', 'examDate', 'applicationFee',
+                         'eligibility', 'officialUrl', 'sourceUrl', 'summary', 'status', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    match /universities/{universityId} {
+      allow get: if isValidId(universityId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+                       isValidId(universityId) &&
+                       incoming().keys().hasAll([
+                         'name', 'shortName', 'city', 'category', 'latitude', 'longitude',
+                         'address', 'website', 'departments', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'name', 'shortName', 'city', 'category', 'latitude', 'longitude',
+                         'address', 'website', 'departments', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUniversityCampus(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+                       isValidId(universityId) &&
+                       isValidUniversityCampus(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'shortName', 'city', 'category', 'latitude', 'longitude',
+                         'address', 'website', 'departments', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(universityId);
+    }
+
+    match /transport_routes/{routeId} {
+      allow get: if isValidId(routeId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+                       isValidId(routeId) &&
+                       incoming().keys().hasAll([
+                         'originCity', 'destinationCity', 'universityName', 'mode', 'carrierName',
+                         'departurePoint', 'schedule', 'duration', 'fareRange', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'originCity', 'destinationCity', 'universityName', 'mode', 'carrierName',
+                         'departurePoint', 'schedule', 'duration', 'fareRange', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTransportRoute(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+                       isValidId(routeId) &&
+                       isValidTransportRoute(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'originCity', 'destinationCity', 'universityName', 'mode', 'carrierName',
+                         'departurePoint', 'schedule', 'duration', 'fareRange', 'notes', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(routeId);
+    }
+
+    match /emergency_contacts/{contactId} {
+      allow get: if isValidId(contactId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+                       isValidId(contactId) &&
+                       incoming().keys().hasAll([
+                         'title', 'organization', 'category', 'phone', 'email', 'hours', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'organization', 'category', 'phone', 'email', 'hours', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEmergencyContact(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+                       isValidId(contactId) &&
+                       isValidEmergencyContact(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'organization', 'category', 'phone', 'email', 'hours', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(contactId);
+    }
+
+    // Strictly isolated User Profiles & Super Admin user management
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (isOwner(userId) || isAdmin()) &&
+                       incoming().uid == userId &&
+                       (isAdmin() || (incoming().role == 'USER' && incoming().banned == false)) &&
+                       incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'banned', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'banned', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'banned', 'updatedAt'])) ||
+                         (isOwner(userId) && incoming().role == existing().role && incoming().banned == existing().banned &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         incoming().keys().hasAll(['noticeId', 'title', 'universityShort', 'applicationDeadline', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['noticeId', 'title', 'universityShort', 'applicationDeadline', 'createdAt', 'updatedAt']) &&
+                         isValidUserBookmark(incoming()) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookmarkId) &&
+                         isValidUserBookmark(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['noticeId', 'title', 'universityShort', 'applicationDeadline', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().keys().hasAll(['noticeId', 'title', 'triggerAtMillis', 'daysBefore', 'enabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['noticeId', 'title', 'triggerAtMillis', 'daysBefore', 'enabled', 'createdAt', 'updatedAt']) &&
+                         isValidUserReminder(incoming()) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         isValidUserReminder(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['noticeId', 'title', 'triggerAtMillis', 'daysBefore', 'enabled', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(adminId) &&
+                       incoming().uid == adminId &&
+                       incoming().keys().hasAll(['uid', 'email', 'addedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'email', 'addedBy', 'createdAt', 'updatedAt']) &&
+                       isValidAdminRecord(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+                       isValidId(adminId) &&
+                       isValidAdminRecord(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'addedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(adminId) && adminId != request.auth.uid;
+    }
+  }
+}

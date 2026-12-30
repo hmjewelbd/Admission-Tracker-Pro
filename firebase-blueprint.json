@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "AdmissionNotice": {
+      "title": "AdmissionNotice",
+      "description": "University admission circular, deadline, exam date, and metadata",
+      "type": "object",
+      "properties": {
+        "universityId": { "type": "string" },
+        "universityName": { "type": "string" },
+        "universityShort": { "type": "string" },
+        "title": { "type": "string" },
+        "unit": { "type": "string" },
+        "category": { "type": "string", "enum": ["GENERAL", "ENGINEERING", "MEDICAL", "GST", "AGRICULTURE", "SCIENCE_TECH", "PRIVATE"] },
+        "applicationStart": { "type": "string" },
+        "applicationDeadline": { "type": "string" },
+        "examDate": { "type": "string" },
+        "applicationFee": { "type": "string" },
+        "eligibility": { "type": "string" },
+        "officialUrl": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "summary": { "type": "string" },
+        "status": { "type": "string", "enum": ["UPCOMING", "OPEN", "CLOSING_SOON", "CLOSED", "EXAM_SOON"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "ServerTimestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["universityId", "universityName", "universityShort", "title", "unit", "category", "applicationStart", "applicationDeadline", "examDate", "applicationFee", "eligibility", "officialUrl", "sourceUrl", "summary", "status", "createdAt", "updatedAt"]
+    },
+    "UniversityCampus": {
+      "title": "UniversityCampus",
+      "description": "University campus coordinates and department directory",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "shortName": { "type": "string" },
+        "city": { "type": "string" },
+        "category": { "type": "string", "enum": ["GENERAL", "ENGINEERING", "MEDICAL", "GST", "AGRICULTURE", "SCIENCE_TECH", "PRIVATE"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "address": { "type": "string" },
+        "website": { "type": "string" },
+        "departments": { "type": "array", "description": "Bounded list of Department | Building | lat,lng strings" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "shortName", "city", "category", "latitude", "longitude", "address", "website", "departments", "createdAt", "updatedAt"]
+    },
+    "TransportRoute": {
+      "title": "TransportRoute",
+      "description": "Bus and train route from Rajshahi to university destinations",
+      "type": "object",
+      "properties": {
+        "originCity": { "type": "string" },
+        "destinationCity": { "type": "string" },
+        "universityName": { "type": "string" },
+        "mode": { "type": "string", "enum": ["TRAIN", "BUS"] },
+        "carrierName": { "type": "string" },
+        "departurePoint": { "type": "string" },
+        "schedule": { "type": "string" },
+        "duration": { "type": "string" },
+        "fareRange": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["originCity", "destinationCity", "universityName", "mode", "carrierName", "departurePoint", "schedule", "duration", "fareRange", "notes", "createdAt", "updatedAt"]
+    },
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Verified emergency numbers and university admission helpline emails",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "organization": { "type": "string" },
+        "category": { "type": "string", "enum": ["ADMISSION", "EMERGENCY", "TRANSIT", "MEDICAL"] },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "hours": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "organization", "category", "phone", "email", "hours", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in user profile managed by Super Admin",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "banned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "banned", "createdAt", "updatedAt"]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Synced bookmark for an admission notice",
+      "type": "object",
+      "properties": {
+        "noticeId": { "type": "string" },
+        "title": { "type": "string" },
+        "universityShort": { "type": "string" },
+        "applicationDeadline": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noticeId", "title", "universityShort", "applicationDeadline", "createdAt", "updatedAt"]
+    },
+    "UserReminder": {
+      "title": "UserReminder",
+      "description": "Synced reminder configuration for an admission notice",
+      "type": "object",
+      "properties": {
+        "noticeId": { "type": "string" },
+        "title": { "type": "string" },
+        "triggerAtMillis": { "type": "integer" },
+        "daysBefore": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noticeId", "title", "triggerAtMillis", "daysBefore", "enabled", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized Super Admin record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "addedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "addedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/AdmissionNotice" },
+      "description": "Publicly readable admission notices, Super Admin writable"
+    },
+    "/universities/{universityId}": {
+      "schema": { "$ref": "#/entities/UniversityCampus" },
+      "description": "Publicly readable university campus locations and departments, Super Admin writable"
+    },
+    "/transport_routes/{routeId}": {
+      "schema": { "$ref": "#/entities/TransportRoute" },
+      "description": "Publicly readable Rajshahi bus and train routes, Super Admin writable"
+    },
+    "/emergency_contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/EmergencyContact" },
+      "description": "Publicly readable emergency helplines and emails, Super Admin writable"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles isolated to owner or Super Admin"
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/UserBookmark" },
+      "description": "User-scoped admission notice bookmarks"
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/UserReminder" },
+      "description": "User-scoped admission reminders"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Super Admin role registry"
+    }
+  }
+}
