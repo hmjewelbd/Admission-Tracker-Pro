@@ -388,9 +388,9 @@ class AdmissionViewModel(
                 }
                 prefs.updateLastSyncMillis()
                 val msg = if (fetched.isEmpty()) {
-                    "Checked admission-calendar.com — your offline cache is up to date."
+                    "সব তথ্য হালনাগাদ আছে।"
                 } else {
-                    "Synced ${fetched.size} notices from admission-calendar.com (${newOnes.size} new)."
+                    "${fetched.size}টি বিজ্ঞপ্তি সিঙ্ক হয়েছে (${newOnes.size}টি নতুন)।"
                 }
                 _syncState.value = _syncState.value.copy(
                     syncing = false,

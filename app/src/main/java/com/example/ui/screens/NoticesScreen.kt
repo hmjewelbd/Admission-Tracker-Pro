@@ -84,7 +84,7 @@ fun NoticesScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("বিশ্ববিদ্যালয়, ইউনিট বা তারিখ খুঁজুন...") },
+                placeholder = { Text("বিশ্ববিদ্যালয় বা ইউনিট খুঁজুন") },
                 leadingIcon = {
                     Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
                 },
@@ -141,8 +141,7 @@ fun NoticesScreen(
         if (notices.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Outlined.Search,
-                title = "কোনো নোটিশ পাওয়া যায়নি",
-                subtitle = "অন্য ফিল্টার বা সার্চ কি-ওয়ার্ড দিয়ে চেষ্টা করুন।"
+                title = "কোনো বিজ্ঞপ্তি পাওয়া যায়নি"
             )
         } else {
             LazyColumn(
@@ -227,7 +226,7 @@ fun NoticeDetailSheet(
             HorizontalDivider()
             Spacer(modifier = Modifier.height(12.dp))
 
-            DetailRow("ইউনিট (Unit)", notice.unit)
+            DetailRow("ইউনিট", notice.unit)
             DetailRow("আবেদনের শুরু", notice.applicationStart.ifBlank { "চলমান" })
             DetailRow("আবেদনের শেষ তারিখ", notice.applicationDeadline)
             DetailRow("ভর্তি পরীক্ষার তারিখ", notice.examDate)
@@ -308,10 +307,9 @@ fun NoticeDetailSheet(
     if (showReminderPicker) {
         AlertDialog(
             onDismissRequest = { showReminderPicker = false },
-            title = { Text("রিমাইন্ডার অ্যালার্ট সেট করুন") },
+            title = { Text("রিমাইন্ডার") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("আবেদনের শেষ তারিখের কত দিন আগে নোটিফিকেশন চান?")
                     listOf(1, 3, 7).forEach { days ->
                         OutlinedButton(
                             onClick = {
@@ -320,14 +318,14 @@ fun NoticeDetailSheet(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("$days দিন আগে অ্যালার্ট (9:00 AM)")
+                            Text("$days দিন আগে")
                         }
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showReminderPicker = false }) { Text("বন্ধ করুন") }
+                TextButton(onClick = { showReminderPicker = false }) { Text("বাতিল") }
             }
         )
     }

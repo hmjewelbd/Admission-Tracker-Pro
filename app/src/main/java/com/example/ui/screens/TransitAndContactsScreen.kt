@@ -141,15 +141,10 @@ fun TransitAndContactsScreen(
                                     .padding(16.dp)
                             ) {
                                 Text(
-                                    text = "রাজশাহী → সকল বিশ্ববিদ্যালয় যাতায়াত",
+                                    text = "রাজশাহী থেকে যাতায়াত",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "বাস ও আন্তঃনগর ট্রেনের সময়সূচি ও ভাড়া",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFE2E8F0)
                                 )
                             }
                         }
@@ -159,18 +154,18 @@ fun TransitAndContactsScreen(
                         FilterChip(
                             selected = selectedMode == "ALL",
                             onClick = { selectedMode = "ALL" },
-                            label = { Text("সব মাধ্যম") }
+                            label = { Text("সব") }
                         )
                         FilterChip(
                             selected = selectedMode == TransportMode.TRAIN.name,
                             onClick = { selectedMode = TransportMode.TRAIN.name },
-                            label = { Text("ট্রেন (Train)") },
+                            label = { Text("ট্রেন") },
                             leadingIcon = { Icon(Icons.Outlined.Train, null, Modifier.size(16.dp)) }
                         )
                         FilterChip(
                             selected = selectedMode == TransportMode.BUS.name,
                             onClick = { selectedMode = TransportMode.BUS.name },
-                            label = { Text("বাস (Bus)") },
+                            label = { Text("বাস") },
                             leadingIcon = { Icon(Icons.Outlined.DirectionsBus, null, Modifier.size(16.dp)) }
                         )
                     }
@@ -180,8 +175,7 @@ fun TransitAndContactsScreen(
                     item {
                         EmptyStateView(
                             icon = Icons.Outlined.Train,
-                            title = "কোনো রুট পাওয়া যায়নি",
-                            subtitle = "অন্য মাধ্যম নির্বাচন করুন।"
+                            title = "কোনো রুট পাওয়া যায়নি"
                         )
                     }
                 } else {
@@ -231,17 +225,13 @@ fun TransitAndContactsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "কভার করা ভার্সিটি: ${route.universityName}",
+                                    text = route.universityName,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "ছাড়ার স্থান: ${route.departurePoint}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    text = "সময়সূচি: ${route.schedule}",
+                                    text = "${route.departurePoint} • ${route.schedule}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 Text(
@@ -278,7 +268,7 @@ fun TransitAndContactsScreen(
                             FilterChip(
                                 selected = selectedContactCat == "ALL",
                                 onClick = { selectedContactCat = "ALL" },
-                                label = { Text("সব নম্বর") }
+                                label = { Text("সব") }
                             )
                         }
                         items(ContactCategory.entries) { cat ->

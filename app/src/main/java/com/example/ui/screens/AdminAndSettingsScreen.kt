@@ -152,7 +152,7 @@ fun AdminAndSettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "অ্যাপ সেটিংস ও ডার্ক মোড",
+                        text = "সেটিংস",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -180,10 +180,7 @@ fun AdminAndSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("নোটিশ অ্যালার্ট (Push Alerts)", style = MaterialTheme.typography.titleSmall)
-                            Text("নতুন বিজ্ঞপ্তি ও ডেডলাইন রিমাইন্ডার", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text("নোটিশ অ্যালার্ট", style = MaterialTheme.typography.titleSmall)
                         Switch(checked = notificationsEnabled, onCheckedChange = onNotificationsChange)
                     }
 
@@ -192,10 +189,7 @@ fun AdminAndSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("অটো-সিঙ্ক (Auto Web Sync)", style = MaterialTheme.typography.titleSmall)
-                            Text("admission-calendar.com ও অফলাইন ক্যাশ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text("অটো-সিঙ্ক", style = MaterialTheme.typography.titleSmall)
                         Switch(checked = autoSyncEnabled, onCheckedChange = onAutoSyncChange)
                     }
 
@@ -206,7 +200,7 @@ fun AdminAndSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("সর্বশেষ আপডেট", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("সর্বশেষ সিঙ্ক", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(DateUtils.formatTimestamp(lastSyncMillis), style = MaterialTheme.typography.labelLarge)
                         }
                         Button(
@@ -220,7 +214,7 @@ fun AdminAndSettingsScreen(
                                 Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text("Sync Now")
+                            Text("Sync")
                         }
                     }
                 }
@@ -238,18 +232,13 @@ fun AdminAndSettingsScreen(
                         Icon(Icons.Outlined.AdminPanelSettings, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "সুপার এডমিন ও ক্লাউড অ্যাকাউন্ট",
+                            text = "সুপার এডমিন",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
 
                     if (authState.user == null) {
-                        Text(
-                            text = "সাধারণ শিক্ষার্থীদের লগইনের প্রয়োজন নেই। তথ্য পরিবর্তন, সংযোজন ও ইউজার ম্যানেজমেন্টের জন্য সুপার এডমিন ($SUPER_ADMIN_EMAIL) গুগল দিয়ে সাইন-ইন করুন।",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         GoogleSignInButton(
                             onAuthSuccess = {
                                 authError = null
@@ -257,7 +246,7 @@ fun AdminAndSettingsScreen(
                             },
                             onAuthError = { msg -> authError = msg },
                             onAuthCancelled = {
-                                authError = "সাইন-ইন বাতিল করা হয়েছে। আবার চেষ্টা করতে বাটনে ট্যাপ করুন।"
+                                authError = "সাইন-ইন বাতিল করা হয়েছে।"
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -293,7 +282,7 @@ fun AdminAndSettingsScreen(
                                     color = if (authState.isAdmin) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                                 ) {
                                     Text(
-                                        text = if (authState.isAdmin) "Super Admin Verified" else "Student Sync Account",
+                                        text = if (authState.isAdmin) "Super Admin" else "Student",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (authState.isAdmin) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -322,11 +311,6 @@ fun AdminAndSettingsScreen(
                         }
 
                         if (!authState.isAdmin) {
-                            Text(
-                                text = "সুপার এডমিন প্যানেল খুলতে $SUPER_ADMIN_EMAIL অ্যাকাউন্ট দিয়ে সাইন-ইন করুন।",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             OutlinedButton(
                                 onClick = {
                                     isSwitchingAccount = true
@@ -360,7 +344,7 @@ fun AdminAndSettingsScreen(
                                     Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(18.dp))
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                Text("অন্য Google অ্যাকাউন্টে লগইন করুন")
+                                Text("অ্যাকাউন্ট পরিবর্তন")
                             }
                         }
 
@@ -385,14 +369,14 @@ fun AdminAndSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "সুপার এডমিন কন্ট্রোল প্যানেল",
+                            text = "এডমিন প্যানেল",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         OutlinedButton(onClick = onSeedCloudCatalog) {
                             Icon(Icons.Outlined.CloudUpload, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Sync All to Cloud")
+                            Text("Cloud Sync")
                         }
                     }
 

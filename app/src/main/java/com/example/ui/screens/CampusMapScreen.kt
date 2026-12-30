@@ -83,8 +83,7 @@ fun CampusMapScreen(
     if (selected == null) {
         EmptyStateView(
             icon = Icons.Outlined.Map,
-            title = "কোনো ক্যাম্পাস ডেটা নেই",
-            subtitle = "ক্লাউড বা অফলাইন ক্যাশ সিঙ্ক করুন।"
+            title = "ক্যাম্পাস তথ্য নেই"
         )
         return
     }
@@ -100,7 +99,7 @@ fun CampusMapScreen(
     ) {
         item {
             Text(
-                text = "ক্যাম্পাস ম্যাপ ও ডিপার্টমেন্ট লোকেটর",
+                text = "ক্যাম্পাস ম্যাপ",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -135,33 +134,18 @@ fun CampusMapScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    if (distanceKm != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surface
+                            color = MaterialTheme.colorScheme.tertiaryContainer
                         ) {
                             Text(
-                                text = "GPS: ${selected.latitude}, ${selected.longitude}",
+                                text = "~$distanceKm km",
                                 style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
-                        }
-                        if (distanceKm != null) {
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.tertiaryContainer
-                            ) {
-                                Text(
-                                    text = "~$distanceKm km away",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
                         }
                     }
 
@@ -247,7 +231,7 @@ fun CampusMapScreen(
 
         item {
             Text(
-                text = "ডিপার্টমেন্ট ও ভবন সমূহ (${departments.size})",
+                text = "ডিপার্টমেন্ট (${departments.size})",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -276,11 +260,6 @@ fun CampusMapScreen(
                             text = dept.building,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "${dept.latitude}, ${dept.longitude}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                     IconButton(

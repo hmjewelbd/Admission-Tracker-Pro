@@ -164,7 +164,7 @@ fun DashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = if (syncState.cloudConnected) "Cloud Synced" else "Offline Mode Ready",
+                                        text = if (syncState.cloudConnected) "Synced" else "Offline",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White
                                     )
@@ -213,7 +213,7 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Last update: ${DateUtils.formatTimestamp(lastSyncMillis)} • ${notices.size} circulars cached",
+                                text = "${DateUtils.formatTimestamp(lastSyncMillis)} • ${notices.size}টি বিজ্ঞপ্তি",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFFD1FAE5)
                             )
@@ -251,7 +251,7 @@ fun DashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "নিকটতম ডেডলাইন (Next Deadline)",
+                                    text = "নিকটতম ডেডলাইন",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -325,7 +325,7 @@ fun DashboardScreen(
         if (reminders.isNotEmpty()) {
             item {
                 Text(
-                    text = "সক্রিয় রিমাইন্ডার (Active Reminders)",
+                    text = "সক্রিয় রিমাইন্ডার",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -366,7 +366,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "আসন্ন ভর্তি সূচি (Upcoming Deadlines)",
+                    text = "আসন্ন ভর্তি সূচি",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )

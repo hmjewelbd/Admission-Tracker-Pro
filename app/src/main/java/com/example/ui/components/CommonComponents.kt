@@ -279,7 +279,7 @@ private fun DateInfoTag(
 fun EmptyStateView(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    subtitle: String = "",
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -308,12 +308,14 @@ fun EmptyStateView(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

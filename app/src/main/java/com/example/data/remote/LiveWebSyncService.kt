@@ -283,7 +283,7 @@ class LiveWebSyncService {
             val jsonString = runExtractionWithFallback(prompt)
 
             if (jsonString.isBlank()) {
-                return Result.failure(IllegalStateException("Empty response from AI parser."))
+                return Result.failure(IllegalStateException("নতুন কোনো তথ্য পাওয়া যায়নি।"))
             }
 
             val root = JSONObject(jsonString)
