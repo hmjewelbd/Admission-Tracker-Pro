@@ -56,6 +56,44 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Prepare Google Services config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if echo "$GOOGLE_SERVICES_JSON" | grep -q '^[[:space:]]*{'; then
+              printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
+            fi
+          elif [ ! -f app/google-services.json ]; then
+            echo "::warning::app/google-services.json not found in repo and GOOGLE_SERVICES_JSON secret not set. Generating build fallback so APK compiles; add GOOGLE_SERVICES_JSON to GitHub Secrets to enable Firebase & Google Sign-In in CI-built APKs."
+            python3 -c '
+          import json
+          cfg = {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "admission-tracker-pro-ci"
+            },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                "android_client_info": {"package_name": "com.aistudio.admissiontracker.kmpxqr"}
+              },
+              "oauth_client": [{
+                "client_id": "000000000000-placeholder.apps.googleusercontent.com",
+                "client_type": 3
+              }],
+              "api_key": [{"current_key": "ci-placeholder-key-not-for-production"}],
+              "services": {"appinvite_service": {"other_platform_oauth_client": []}}
+            }],
+            "configuration_version": "1"
+          }
+          with open("app/google-services.json", "w") as f:
+            json.dump(cfg, f, indent=2)
+          '
+          fi
+
       - name: Build APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

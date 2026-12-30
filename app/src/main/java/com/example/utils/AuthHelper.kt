@@ -79,7 +79,7 @@ fun attemptAutoSignIn(
         onUnauthenticated()
         return
     }
-    if (clientId.isBlank()) {
+    if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
         onUnauthenticated()
         return
     }
@@ -126,8 +126,8 @@ fun onGoogleSignInClicked(
         onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
         return
     }
-    if (clientId.isBlank()) {
-        onAuthError("Google Sign-In configuration missing: default_web_client_id is empty")
+    if (clientId.isBlank() || clientId.startsWith("000000000000-")) {
+        onAuthError("Firebase Google Services config missing (add GOOGLE_SERVICES_JSON secret for CI APK builds)")
         return
     }
 
