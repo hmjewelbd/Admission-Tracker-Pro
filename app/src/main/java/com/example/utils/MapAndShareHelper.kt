@@ -25,7 +25,7 @@ object MapAndShareHelper {
         } else {
             val webUri = Uri.parse("https://maps.google.com/?q=$lat,$lng")
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
-                .onFailure { Toast.makeText(context, "No maps app available", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, "ম্যাপ অ্যাপ পাওয়া যায়নি", Toast.LENGTH_SHORT).show() }
         }
     }
 
@@ -39,7 +39,7 @@ object MapAndShareHelper {
         } else {
             val webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, webUri)) }
-                .onFailure { Toast.makeText(context, "No maps app available", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, "ম্যাপ অ্যাপ পাওয়া যায়নি", Toast.LENGTH_SHORT).show() }
         }
     }
 
@@ -71,7 +71,7 @@ object MapAndShareHelper {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
         }.onFailure {
-            Toast.makeText(context, "Unable to open link", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "লিংক খোলা যায়নি", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -80,7 +80,7 @@ object MapAndShareHelper {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${phone.trim()}")))
         }.onFailure {
-            Toast.makeText(context, "Unable to open dialer", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "ডায়ালার খোলা যায়নি", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -93,7 +93,7 @@ object MapAndShareHelper {
             }
             context.startActivity(intent)
         }.onFailure {
-            Toast.makeText(context, "No email app available", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "ইমেইল অ্যাপ পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -101,18 +101,18 @@ object MapAndShareHelper {
         val text = buildString {
             appendLine("${notice.universityName} (${notice.universityShort})")
             appendLine(notice.title)
-            appendLine("Unit: ${notice.unit}")
-            appendLine("Application Deadline: ${notice.applicationDeadline}")
-            appendLine("Exam Date: ${notice.examDate}")
-            if (notice.applicationFee.isNotBlank()) appendLine("Fee: ${notice.applicationFee}")
-            if (notice.officialUrl.isNotBlank()) appendLine("Portal: ${notice.officialUrl}")
-            append("Shared via Admission Tracker Pro")
+            appendLine("ইউনিট: ${notice.unit}")
+            appendLine("আবেদনের শেষ তারিখ: ${notice.applicationDeadline}")
+            appendLine("পরীক্ষার তারিখ: ${notice.examDate}")
+            if (notice.applicationFee.isNotBlank()) appendLine("ফি: ${notice.applicationFee}")
+            if (notice.officialUrl.isNotBlank()) appendLine("পোর্টাল: ${notice.officialUrl}")
+            append("Admission Tracker Pro")
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, notice.title)
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        context.startActivity(Intent.createChooser(intent, "Share Admission Notice"))
+        context.startActivity(Intent.createChooser(intent, "Admission নোটিশ শেয়ার"))
     }
 }

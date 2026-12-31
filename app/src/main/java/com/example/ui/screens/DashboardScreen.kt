@@ -165,7 +165,7 @@ fun DashboardScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = if (syncState.cloudConnected) "Synced" else "Offline",
+                                        text = if (syncState.cloudConnected) "সিঙ্ক হয়েছে" else "অফলাইন",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color.White
                                     )
@@ -179,7 +179,7 @@ fun DashboardScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (themeMode == ThemeMode.DARK) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                        contentDescription = "Toggle dark mode",
+                                        contentDescription = "ডার্ক মোড",
                                         tint = Color.White,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -197,7 +197,7 @@ fun DashboardScreen(
                                     } else {
                                         Icon(
                                             imageVector = Icons.Outlined.Refresh,
-                                            contentDescription = "Sync from admission-calendar.com",
+                                            contentDescription = "সিঙ্ক করুন",
                                             tint = Color.White,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -268,7 +268,7 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Deadline: ${nextSpotlight.applicationDeadline}  |  Exam: ${nextSpotlight.examDate}",
+                            text = "শেষ তারিখ: ${nextSpotlight.applicationDeadline}  |  পরীক্ষা: ${nextSpotlight.examDate}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -343,7 +343,7 @@ fun DashboardScreen(
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 Text(
-                                    text = "${reminder.universityShort} • ${reminder.daysBefore}d alert",
+                                    text = "${reminder.universityShort} • ${reminder.daysBefore} দিন আগে",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer

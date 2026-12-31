@@ -101,7 +101,7 @@ fun NoticesScreen(
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(imageVector = Icons.Outlined.Clear, contentDescription = "Clear search")
+                            Icon(imageVector = Icons.Outlined.Clear, contentDescription = "মুছুন")
                         }
                     }
                 },
@@ -245,7 +245,7 @@ fun NoticeDetailSheet(
                 IconButton(onClick = onToggleBookmark) {
                     Icon(
                         imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = "Toggle bookmark",
+                        contentDescription = "বুকমার্ক পরিবর্তন",
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -297,7 +297,7 @@ fun NoticeDetailSheet(
                 ) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share")
+                    Text("শেয়ার")
                 }
             }
 
@@ -324,7 +324,7 @@ fun NoticeDetailSheet(
                 ) {
                     Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (hasReminder) "Cancel Alert" else "Set Reminder")
+                    Text(if (hasReminder) "অ্যালার্ট বাতিল" else "রিমাইন্ডার")
                 }
 
                 if (notice.officialUrl.isNotBlank()) {
@@ -336,7 +336,7 @@ fun NoticeDetailSheet(
                     ) {
                         Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Portal")
+                        Text("পোর্টাল")
                     }
                 }
             }

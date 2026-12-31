@@ -34,15 +34,15 @@ object DateUtils {
     }
 
     fun formatDeadlineBadge(days: Long?): String = when {
-        days == null -> "Date TBA"
-        days < 0 -> "Closed"
-        days == 0L -> "Ends Today"
-        days == 1L -> "1 Day Left"
-        else -> "$days Days Left"
+        days == null -> "তারিখ অঘোষিত"
+        days < 0 -> "মেয়াদোত্তীর্ণ"
+        days == 0L -> "আজ শেষ"
+        days == 1L -> "১ দিন বাকি"
+        else -> "$days দিন বাকি"
     }
 
     fun formatTimestamp(millis: Long): String {
-        if (millis <= 0L) return "Offline Seed"
+        if (millis <= 0L) return "অফলাইন তথ্য"
         return SimpleDateFormat("dd MMM, hh:mm a", Locale.US).format(Date(millis))
     }
 }

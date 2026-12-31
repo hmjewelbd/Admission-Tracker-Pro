@@ -14,10 +14,10 @@ enum class AdmissionCategory(val labelBn: String, val labelEn: String) {
     GENERAL("সাধারণ", "General"),
     ENGINEERING("প্রকৌশল", "Engineering"),
     MEDICAL("মেডিকেল", "Medical"),
-    GST("গুচ্ছ (GST)", "GST"),
+    GST("GST গুচ্ছ", "GST"),
     AGRICULTURE("কৃষি", "Agriculture"),
     SCIENCE_TECH("বিজ্ঞান ও প্রযুক্তি", "Science & Tech"),
-    PRIVATE("প্রাইভেট", "Private");
+    PRIVATE("বেসরকারি", "Private");
 
     companion object {
         fun safeValueOf(raw: String): AdmissionCategory =
@@ -116,7 +116,7 @@ data class CampusDepartment(
         fun parse(raw: String, fallbackLat: Double, fallbackLng: Double): CampusDepartment {
             val parts = raw.split("|").map { it.trim() }
             val name = parts.getOrNull(0).orEmpty().ifBlank { raw }
-            val building = parts.getOrNull(1).orEmpty().ifBlank { "Academic Campus" }
+            val building = parts.getOrNull(1).orEmpty().ifBlank { "একাডেমিক ভবন" }
             val coords = parts.getOrNull(2)?.split(",")?.mapNotNull { it.trim().toDoubleOrNull() }
             val lat = coords?.getOrNull(0) ?: fallbackLat
             val lng = coords?.getOrNull(1) ?: fallbackLng

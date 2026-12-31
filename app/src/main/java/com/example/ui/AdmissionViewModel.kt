@@ -291,9 +291,9 @@ class AdmissionViewModel(
                 val email = resolveUserEmail(user)
                 val statusMsg = when {
                     isAdmin && profileResult.isFailure ->
-                        "Super Admin active ($email). Cloud profile sync pending."
+                        "সুপার এডমিন সক্রিয় ($email)"
                     isAdmin ->
-                        "Super Admin verified ($email)"
+                        "সুপার এডমিন যাচাইকৃত ($email)"
                     profileResult.isFailure ->
                         profileResult.exceptionOrNull()?.localizedMessage
                     else -> null
@@ -381,7 +381,7 @@ class AdmissionViewModel(
         viewModelScope.launch {
             val entity = ReminderScheduler.schedule(appContext, notice, daysBefore)
             dao.upsertReminder(entity)
-            _uiBannerMessage.value = "Reminder set for ${notice.universityShort} ($daysBefore day(s) before deadline)"
+            _uiBannerMessage.value = "${notice.universityShort}-এর রিমাইন্ডার সেট হয়েছে ($daysBefore দিন আগে)"
         }
     }
 
@@ -389,7 +389,7 @@ class AdmissionViewModel(
         viewModelScope.launch {
             ReminderScheduler.cancelAlarm(appContext, noticeId)
             dao.deleteReminder(noticeId)
-            _uiBannerMessage.value = "Reminder removed"
+            _uiBannerMessage.value = "রিমাইন্ডার বাতিল হয়েছে"
         }
     }
 
@@ -398,9 +398,9 @@ class AdmissionViewModel(
             val result = PdfNoticeExporter.exportNoticePdf(appContext, notice)
             result.onSuccess { exported ->
                 _exportedPdf.value = exported
-                _uiBannerMessage.value = "PDF saved: ${exported.displayPath}"
+                _uiBannerMessage.value = "PDF সংরক্ষিত: ${exported.displayPath}"
             }.onFailure { err ->
-                _uiBannerMessage.value = "PDF export failed: ${err.localizedMessage}"
+                _uiBannerMessage.value = "PDF তৈরি ব্যর্থ: ${err.localizedMessage}"
             }
         }
     }
@@ -450,7 +450,7 @@ class AdmissionViewModel(
                 )
                 _uiBannerMessage.value = msg
             }.onFailure { err ->
-                val msg = err.localizedMessage ?: "Live web sync unavailable offline."
+                val msg = err.localizedMessage ?: "লাইভ সিঙ্ক অফলাইনে পাওয়া যায়নি।"
                 _syncState.value = _syncState.value.copy(syncing = false, lastMessage = msg)
                 _uiBannerMessage.value = msg
             }
@@ -469,7 +469,7 @@ class AdmissionViewModel(
             transportRoutes.value.forEach { firestoreRepo.upsertTransportRoute(it) }
             emergencyContacts.value.forEach { firestoreRepo.upsertEmergencyContact(it) }
             _syncState.value = _syncState.value.copy(syncing = false)
-            _uiBannerMessage.value = "Cloud synced ($count notices & full directory published)."
+            _uiBannerMessage.value = "ক্লাউড সিঙ্ক সম্পন্ন ($count টি নোটিশ প্রকাশিত)।"
         }
     }
 
@@ -486,12 +486,12 @@ class AdmissionViewModel(
                         channelId = NotificationHelper.CHANNEL_ALERTS,
                         notificationId = id.hashCode(),
                         title = "নোটিশ আপডেট: ${withId.universityShort}",
-                        body = "${withId.title} • Deadline: ${withId.applicationDeadline}"
+                        body = "${withId.title} • শেষ তারিখ: ${withId.applicationDeadline}"
                     )
                 }
-                _uiBannerMessage.value = "Notice published to cloud."
+                _uiBannerMessage.value = "নোটিশ প্রকাশিত হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "সংরক্ষণ ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -500,9 +500,9 @@ class AdmissionViewModel(
         viewModelScope.launch {
             firestoreRepo.deleteNotice(noticeId).onSuccess {
                 dao.deleteNoticeById(noticeId)
-                _uiBannerMessage.value = "Notice deleted from cloud."
+                _uiBannerMessage.value = "নোটিশ মুছে ফেলা হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "মুছে ফেলা ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -513,9 +513,9 @@ class AdmissionViewModel(
             val withId = campus.copy(id = id)
             firestoreRepo.upsertUniversity(withId).onSuccess {
                 dao.upsertUniversities(listOf(UniversityEntity.fromDomain(withId)))
-                _uiBannerMessage.value = "Campus saved to cloud."
+                _uiBannerMessage.value = "ক্যাম্পাস সংরক্ষিত হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "সংরক্ষণ ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -524,9 +524,9 @@ class AdmissionViewModel(
         viewModelScope.launch {
             firestoreRepo.deleteUniversity(id).onSuccess {
                 dao.deleteUniversityById(id)
-                _uiBannerMessage.value = "Campus removed."
+                _uiBannerMessage.value = "ক্যাম্পাস মুছে ফেলা হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "মুছে ফেলা ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -537,9 +537,9 @@ class AdmissionViewModel(
             val withId = route.copy(id = id)
             firestoreRepo.upsertTransportRoute(withId).onSuccess {
                 dao.upsertTransportRoutes(listOf(TransportEntity.fromDomain(withId)))
-                _uiBannerMessage.value = "Transport route saved."
+                _uiBannerMessage.value = "রুট সংরক্ষিত হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "সংরক্ষণ ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -548,9 +548,9 @@ class AdmissionViewModel(
         viewModelScope.launch {
             firestoreRepo.deleteTransportRoute(id).onSuccess {
                 dao.deleteTransportById(id)
-                _uiBannerMessage.value = "Transport route removed."
+                _uiBannerMessage.value = "রুট মুছে ফেলা হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "মুছে ফেলা ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -561,9 +561,9 @@ class AdmissionViewModel(
             val withId = contact.copy(id = id)
             firestoreRepo.upsertEmergencyContact(withId).onSuccess {
                 dao.upsertContacts(listOf(ContactEntity.fromDomain(withId)))
-                _uiBannerMessage.value = "Contact saved."
+                _uiBannerMessage.value = "যোগাযোগ সংরক্ষিত হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Save failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "সংরক্ষণ ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -572,9 +572,9 @@ class AdmissionViewModel(
         viewModelScope.launch {
             firestoreRepo.deleteEmergencyContact(id).onSuccess {
                 dao.deleteContactById(id)
-                _uiBannerMessage.value = "Contact removed."
+                _uiBannerMessage.value = "যোগাযোগ মুছে ফেলা হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "মুছে ফেলা ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -582,9 +582,9 @@ class AdmissionViewModel(
     fun adminUpdateUser(uid: String, role: String, banned: Boolean) {
         viewModelScope.launch {
             firestoreRepo.updateUserManagement(uid, role, banned).onSuccess {
-                _uiBannerMessage.value = "User permissions updated."
+                _uiBannerMessage.value = "ব্যবহারকারীর অনুমতি হালনাগাদ হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "User update failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "হালনাগাদ ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }
@@ -592,9 +592,9 @@ class AdmissionViewModel(
     fun adminDeleteUser(uid: String) {
         viewModelScope.launch {
             firestoreRepo.deleteUserProfile(uid).onSuccess {
-                _uiBannerMessage.value = "User profile removed."
+                _uiBannerMessage.value = "ব্যবহারকারীর প্রোফাইল মুছে ফেলা হয়েছে।"
             }.onFailure {
-                _uiBannerMessage.value = "Delete failed: ${it.localizedMessage}"
+                _uiBannerMessage.value = "মুছে ফেলা ব্যর্থ: ${it.localizedMessage}"
             }
         }
     }

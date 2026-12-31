@@ -67,27 +67,27 @@ fun NoticeEditDialog(
                 OutlinedTextField(
                     value = universityShort,
                     onValueChange = { universityShort = it },
-                    label = { Text("Short Name (e.g. RU, DU) *") },
+                    label = { Text("সংক্ষিপ্ত নাম (DU, RU) *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = universityName,
                     onValueChange = { universityName = it },
-                    label = { Text("University Full Name *") },
+                    label = { Text("বিশ্ববিদ্যালয়ের নাম *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Notice Title *") },
+                    label = { Text("নোটিশের শিরোনাম *") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = unit,
                     onValueChange = { unit = it },
-                    label = { Text("Unit(s)") },
+                    label = { Text("ইউনিট") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -96,63 +96,63 @@ fun NoticeEditDialog(
                         FilterChip(
                             selected = category == cat.name,
                             onClick = { category = cat.name },
-                            label = { Text(cat.name.take(4)) }
+                            label = { Text(cat.labelBn) }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = appStart,
                     onValueChange = { appStart = it },
-                    label = { Text("Start Date (YYYY-MM-DD)") },
+                    label = { Text("শুরুর তারিখ (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = deadline,
                     onValueChange = { deadline = it },
-                    label = { Text("Deadline (YYYY-MM-DD) *") },
+                    label = { Text("শেষ তারিখ (YYYY-MM-DD) *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = examDate,
                     onValueChange = { examDate = it },
-                    label = { Text("Exam Date (YYYY-MM-DD) *") },
+                    label = { Text("পরীক্ষার তারিখ (YYYY-MM-DD) *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = fee,
                     onValueChange = { fee = it },
-                    label = { Text("Application Fee") },
+                    label = { Text("আবেদন ফি") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = eligibility,
                     onValueChange = { eligibility = it },
-                    label = { Text("Eligibility") },
+                    label = { Text("যোগ্যতা") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = officialUrl,
                     onValueChange = { officialUrl = it },
-                    label = { Text("Official URL") },
+                    label = { Text("অফিশিয়াল URL") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = summary,
                     onValueChange = { summary = it },
-                    label = { Text("Summary") },
+                    label = { Text("সারসংক্ষেপ") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(NoticeStatus.OPEN, NoticeStatus.CLOSING_SOON, NoticeStatus.UPCOMING).forEach { st ->
+                    listOf(NoticeStatus.OPEN, NoticeStatus.CLOSING_SOON, NoticeStatus.UPCOMING, NoticeStatus.CLOSED).forEach { st ->
                         FilterChip(
                             selected = status == st.name,
                             onClick = { status = st.name },
-                            label = { Text(st.labelEn) }
+                            label = { Text(st.labelBn) }
                         )
                     }
                 }
@@ -184,11 +184,11 @@ fun NoticeEditDialog(
                     )
                 }
             ) {
-                Text("Publish")
+                Text("প্রকাশ করুন")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("বাতিল") }
         }
     )
 }
@@ -223,19 +223,19 @@ fun CampusEditDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(value = shortName, onValueChange = { shortName = it }, label = { Text("Short Name *") }, singleLine = true)
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("University Name *") })
-                OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("City *") }, singleLine = true)
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Address *") })
+                OutlinedTextField(value = shortName, onValueChange = { shortName = it }, label = { Text("সংক্ষিপ্ত নাম *") }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("বিশ্ববিদ্যালয়ের নাম *") })
+                OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("শহর *") }, singleLine = true)
+                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("ঠিকানা *") })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = latText, onValueChange = { latText = it }, label = { Text("Latitude *") }, modifier = Modifier.weight(1f), singleLine = true)
                     OutlinedTextField(value = lngText, onValueChange = { lngText = it }, label = { Text("Longitude *") }, modifier = Modifier.weight(1f), singleLine = true)
                 }
-                OutlinedTextField(value = website, onValueChange = { website = it }, label = { Text("Website") }, singleLine = true)
+                OutlinedTextField(value = website, onValueChange = { website = it }, label = { Text("ওয়েবসাইট") }, singleLine = true)
                 OutlinedTextField(
                     value = deptsText,
                     onValueChange = { deptsText = it },
-                    label = { Text("Departments (1 per line: Name | Building | lat,lng)") },
+                    label = { Text("বিভাগসমূহ (প্রতি লাইনে: নাম | ভবন | lat,lng)") },
                     minLines = 3
                 )
             }
@@ -259,10 +259,10 @@ fun CampusEditDialog(
                         )
                     )
                 }
-            ) { Text("Save") }
+            ) { Text("সংরক্ষণ") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("বাতিল") }
         }
     )
 }
@@ -302,18 +302,18 @@ fun TransportEditDialog(
                         FilterChip(
                             selected = mode == m.name,
                             onClick = { mode = m.name },
-                            label = { Text(m.name) }
+                            label = { Text(m.labelBn) }
                         )
                     }
                 }
-                OutlinedTextField(value = destination, onValueChange = { destination = it }, label = { Text("Destination City *") })
-                OutlinedTextField(value = university, onValueChange = { university = it }, label = { Text("Universities *") })
-                OutlinedTextField(value = carrier, onValueChange = { carrier = it }, label = { Text("Train / Bus Operator *") })
-                OutlinedTextField(value = departure, onValueChange = { departure = it }, label = { Text("Departure Point (Rajshahi) *") })
-                OutlinedTextField(value = schedule, onValueChange = { schedule = it }, label = { Text("Schedule *") })
-                OutlinedTextField(value = duration, onValueChange = { duration = it }, label = { Text("Duration *") })
-                OutlinedTextField(value = fare, onValueChange = { fare = it }, label = { Text("Fare Range *") })
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") })
+                OutlinedTextField(value = destination, onValueChange = { destination = it }, label = { Text("গন্তব্য শহর *") })
+                OutlinedTextField(value = university, onValueChange = { university = it }, label = { Text("বিশ্ববিদ্যালয়সমূহ *") })
+                OutlinedTextField(value = carrier, onValueChange = { carrier = it }, label = { Text("ট্রেন বা বাস *") })
+                OutlinedTextField(value = departure, onValueChange = { departure = it }, label = { Text("ছাড়ার স্থান (রাজশাহী) *") })
+                OutlinedTextField(value = schedule, onValueChange = { schedule = it }, label = { Text("সময়সূচি *") })
+                OutlinedTextField(value = duration, onValueChange = { duration = it }, label = { Text("সময়কাল *") })
+                OutlinedTextField(value = fare, onValueChange = { fare = it }, label = { Text("ভাড়ার পরিসীমা *") })
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("মন্তব্য") })
             }
         },
         confirmButton = {
@@ -336,9 +336,9 @@ fun TransportEditDialog(
                         )
                     )
                 }
-            ) { Text("Save") }
+            ) { Text("সংরক্ষণ") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }
 
@@ -372,15 +372,15 @@ fun ContactEditDialog(
                         FilterChip(
                             selected = category == c.name,
                             onClick = { category = c.name },
-                            label = { Text(c.name.take(5)) }
+                            label = { Text(c.labelBn) }
                         )
                     }
                 }
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title *") })
-                OutlinedTextField(value = org, onValueChange = { org = it }, label = { Text("Organization *") })
-                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone *") })
-                OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") })
-                OutlinedTextField(value = hours, onValueChange = { hours = it }, label = { Text("Service Hours") })
+                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("শিরোনাম *") })
+                OutlinedTextField(value = org, onValueChange = { org = it }, label = { Text("প্রতিষ্ঠান *") })
+                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("ফোন *") })
+                OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("ইমেইল") })
+                OutlinedTextField(value = hours, onValueChange = { hours = it }, label = { Text("সেবার সময়") })
             }
         },
         confirmButton = {
@@ -399,8 +399,8 @@ fun ContactEditDialog(
                         )
                     )
                 }
-            ) { Text("Save") }
+            ) { Text("সংরক্ষণ") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("বাতিল") } }
     )
 }

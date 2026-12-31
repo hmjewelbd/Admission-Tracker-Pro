@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.data.model.AdmissionNotice
 import com.example.data.model.EmergencyContact
+import com.example.data.model.NoticeStatus
 import com.example.data.model.ThemeMode
 import com.example.data.model.TransportRoute
 import com.example.data.model.UniversityCampus
@@ -166,9 +167,9 @@ fun AdminAndSettingsScreen(
                             ) {
                                 Text(
                                     when (mode) {
-                                        ThemeMode.SYSTEM -> "System"
-                                        ThemeMode.LIGHT -> "Light"
-                                        ThemeMode.DARK -> "Dark"
+                                        ThemeMode.SYSTEM -> "সিস্টেম"
+                                        ThemeMode.LIGHT -> "লাইট"
+                                        ThemeMode.DARK -> "ডার্ক"
                                     }
                                 )
                             }
@@ -214,7 +215,7 @@ fun AdminAndSettingsScreen(
                                 Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                             }
                             Spacer(Modifier.width(6.dp))
-                            Text("Sync")
+                            Text("সিঙ্ক")
                         }
                     }
                 }
@@ -248,6 +249,7 @@ fun AdminAndSettingsScreen(
                             onAuthCancelled = {
                                 authError = "সাইন-ইন বাতিল করা হয়েছে।"
                             },
+                            label = "Sign in",
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (authError != null) {
@@ -267,7 +269,7 @@ fun AdminAndSettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = authState.user.displayName?.takeIf { it.isNotBlank() }
-                                        ?: resolvedEmail.substringBefore("@").ifBlank { "Signed In" },
+                                        ?: resolvedEmail.substringBefore("@").ifBlank { "লগইন করা" },
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -282,7 +284,7 @@ fun AdminAndSettingsScreen(
                                     color = if (authState.isAdmin) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                                 ) {
                                     Text(
-                                        text = if (authState.isAdmin) "Super Admin" else "Student",
+                                        text = if (authState.isAdmin) "সুপার এডমিন" else "শিক্ষার্থী",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (authState.isAdmin) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -294,7 +296,7 @@ fun AdminAndSettingsScreen(
                                     onClick = { onAuthRefresh() },
                                     modifier = Modifier.testTag("refresh_auth_button")
                                 ) {
-                                    Icon(Icons.Outlined.Refresh, contentDescription = "Verify admin status")
+                                    Icon(Icons.Outlined.Refresh, contentDescription = "এডমিন অবস্থা যাচাই")
                                 }
                                 IconButton(
                                     onClick = {
@@ -305,7 +307,7 @@ fun AdminAndSettingsScreen(
                                     },
                                     modifier = Modifier.testTag("sign_out_button")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Sign out")
+                                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "সাইন আউট")
                                 }
                             }
                         }
@@ -376,18 +378,24 @@ fun AdminAndSettingsScreen(
                         OutlinedButton(onClick = onSeedCloudCatalog) {
                             Icon(Icons.Outlined.CloudUpload, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Cloud Sync")
+                            Text("ক্লাউড সিঙ্ক")
                         }
                     }
 
-                    val tabs = listOf("Notices", "Campuses", "Transit", "Contacts", "Users")
+                    val tabs = listOf(
+                        "notices" to "নোটিশ",
+                        "campuses" to "ক্যাম্পাস",
+                        "transit" to "যাতায়াত",
+                        "contacts" to "যোগাযোগ",
+                        "users" to "ব্যবহারকারী"
+                    )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(tabs.size) { index ->
                             FilterChip(
                                 selected = adminTab == index,
                                 onClick = { adminTab = index },
-                                label = { Text(tabs[index]) },
-                                modifier = Modifier.testTag("admin_tab_${tabs[index].lowercase()}")
+                                label = { Text(tabs[index].second) },
+                                modifier = Modifier.testTag("admin_tab_${tabs[index].first}")
                             )
                         }
                     }
@@ -406,7 +414,13 @@ fun AdminAndSettingsScreen(
                         ) {
                             Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Add New ${tabs[adminTab].dropLast(1)}")
+                            val addLabel = when (adminTab) {
+                                0 -> "নতুন নোটিশ যোগ"
+                                1 -> "নতুন ক্যাম্পাস যোগ"
+                                2 -> "নতুন রুট যোগ"
+                                else -> "নতুন যোগাযোগ যোগ"
+                            }
+                            Text(addLabel)
                         }
                     }
                 }
@@ -416,7 +430,7 @@ fun AdminAndSettingsScreen(
                 0 -> items(notices, key = { "adm_n_${it.id}" }) { notice ->
                     AdminItemRow(
                         title = "${notice.universityShort}: ${notice.title}",
-                        subtitle = "Deadline: ${notice.applicationDeadline} • ${notice.status}",
+                        subtitle = "শেষ তারিখ: ${notice.applicationDeadline} • ${NoticeStatus.safeValueOf(notice.status).labelBn}",
                         onEdit = { editingNotice = notice; showNoticeDialog = true },
                         onDelete = { onDeleteNotice(notice.id) }
                     )
@@ -424,7 +438,7 @@ fun AdminAndSettingsScreen(
                 1 -> items(universities, key = { "adm_u_${it.id}" }) { campus ->
                     AdminItemRow(
                         title = "${campus.shortName} — ${campus.name}",
-                        subtitle = "${campus.city} • ${campus.departments.size} depts",
+                        subtitle = "${campus.city} • ${campus.departments.size}টি বিভাগ",
                         onEdit = { editingCampus = campus; showCampusDialog = true },
                         onDelete = { onDeleteUniversity(campus.id) }
                     )
@@ -463,7 +477,7 @@ fun AdminAndSettingsScreen(
                                 Text(user.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text(user.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    text = "Role: ${user.role} • ${if (user.banned) "Blocked" else "Active"}",
+                                    text = "ভূমিকা: ${if (user.role == "ADMIN") "এডমিন" else "ব্যবহারকারী"} • ${if (user.banned) "ব্লকড" else "সক্রিয়"}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (user.banned) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
@@ -476,19 +490,19 @@ fun AdminAndSettingsScreen(
                                             onUpdateUser(user.uid, nextRole, user.banned)
                                         }
                                     ) {
-                                        Icon(Icons.Outlined.Shield, contentDescription = "Toggle Admin Role")
+                                        Icon(Icons.Outlined.Shield, contentDescription = "এডমিন ভূমিকা পরিবর্তন")
                                     }
                                     IconButton(
                                         onClick = { onUpdateUser(user.uid, user.role, !user.banned) }
                                     ) {
                                         Icon(
                                             Icons.Outlined.Block,
-                                            contentDescription = "Toggle Ban",
+                                            contentDescription = "ব্লক বা সক্রিয় করুন",
                                             tint = if (user.banned) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     IconButton(onClick = { onDeleteUser(user.uid) }) {
-                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete User", tint = MaterialTheme.colorScheme.error)
+                                        Icon(Icons.Outlined.Delete, contentDescription = "মুছুন", tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -566,10 +580,10 @@ private fun AdminItemRow(
             }
             Row {
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit")
+                    Icon(Icons.Outlined.Edit, contentDescription = "সম্পাদনা")
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Outlined.Delete, contentDescription = "মুছুন", tint = MaterialTheme.colorScheme.error)
                 }
             }
         }

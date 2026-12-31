@@ -334,7 +334,7 @@ fun TransitAndContactsScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Call,
-                                        contentDescription = "Call ${contact.title}",
+                                        contentDescription = "${contact.title}-এ কল করুন",
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -345,7 +345,7 @@ fun TransitAndContactsScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Email,
-                                            contentDescription = "Email ${contact.title}",
+                                            contentDescription = "${contact.title}-এ ইমেইল করুন",
                                             tint = MaterialTheme.colorScheme.secondary
                                         )
                                     }

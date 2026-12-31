@@ -136,7 +136,7 @@ fun NoticeCard(
                 ) {
                     Icon(
                         imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark notice",
+                        contentDescription = if (isBookmarked) "বুকমার্ক সরান" else "বুকমার্ক করুন",
                         tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
                     )
@@ -167,13 +167,13 @@ fun NoticeCard(
             ) {
                 DateInfoTag(
                     icon = Icons.Outlined.CalendarMonth,
-                    label = "Deadline",
+                    label = "শেষ তারিখ",
                     value = notice.applicationDeadline,
                     modifier = Modifier.weight(1f)
                 )
                 DateInfoTag(
                     icon = Icons.Outlined.CalendarMonth,
-                    label = "Exam",
+                    label = "পরীক্ষা",
                     value = notice.examDate,
                     modifier = Modifier.weight(1f)
                 )
@@ -201,7 +201,7 @@ fun NoticeCard(
                     ) {
                         Icon(
                             imageVector = if (hasReminder) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsNone,
-                            contentDescription = "Set deadline reminder",
+                            contentDescription = "রিমাইন্ডার সেট করুন",
                             tint = if (hasReminder) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -212,7 +212,7 @@ fun NoticeCard(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.PictureAsPdf,
-                            contentDescription = "Download notice PDF",
+                            contentDescription = "PDF ডাউনলোড",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -223,7 +223,7 @@ fun NoticeCard(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
-                            contentDescription = "Share notice",
+                            contentDescription = "শেয়ার করুন",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
@@ -264,7 +264,7 @@ private fun DateInfoTag(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = value.ifBlank { "TBA" },
+                    text = value.ifBlank { "অঘোষিত" },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -325,7 +325,7 @@ fun GoogleSignInButton(
     onAuthError: (String) -> Unit,
     modifier: Modifier = Modifier,
     onAuthCancelled: () -> Unit = {},
-    label: String = "Sign in with Google"
+    label: String = "Google দিয়ে Sign in"
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

@@ -134,7 +134,7 @@ fun CampusMapScreen(
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(imageVector = Icons.Outlined.Clear, contentDescription = "Clear search")
+                            Icon(imageVector = Icons.Outlined.Clear, contentDescription = "মুছুন")
                         }
                     }
                 },
@@ -190,7 +190,7 @@ fun CampusMapScreen(
                             color = MaterialTheme.colorScheme.tertiaryContainer
                         ) {
                             Text(
-                                text = "~$distanceKm km",
+                                text = "প্রায় $distanceKm কিমি",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -234,7 +234,7 @@ fun CampusMapScreen(
                         ) {
                             Icon(Icons.Outlined.Directions, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Directions")
+                            Text("দিকনির্দেশনা")
                         }
                     }
 
@@ -261,7 +261,7 @@ fun CampusMapScreen(
                         ) {
                             Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Distance")
+                            Text("দূরত্ব")
                         }
                         if (selected.website.isNotBlank()) {
                             OutlinedButton(
@@ -270,7 +270,7 @@ fun CampusMapScreen(
                             ) {
                                 Icon(Icons.Outlined.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Website")
+                                Text("ওয়েবসাইট")
                             }
                         }
                     }
@@ -323,7 +323,7 @@ fun CampusMapScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.LocationOn,
-                            contentDescription = "Locate ${dept.name} on Google Maps",
+                            contentDescription = "Google Map-এ ${dept.name} দেখুন",
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }

@@ -169,7 +169,7 @@ fun AdmissionTrackerApp() {
         if (pdf != null) {
             val res = snackbarHostState.showSnackbar(
                 message = msg,
-                actionLabel = "Open PDF",
+                actionLabel = "PDF খুলুন",
                 duration = SnackbarDuration.Long
             )
             if (res == SnackbarResult.ActionPerformed) {
