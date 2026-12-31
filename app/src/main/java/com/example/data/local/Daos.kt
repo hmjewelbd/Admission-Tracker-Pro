@@ -20,6 +20,9 @@ interface AdmissionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertNotices(items: List<NoticeEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingNotices(items: List<NoticeEntity>)
+
     @Query("DELETE FROM notices WHERE id = :id")
     suspend fun deleteNoticeById(id: String)
 
@@ -31,6 +34,9 @@ interface AdmissionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertUniversities(items: List<UniversityEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingUniversities(items: List<UniversityEntity>)
 
     @Query("DELETE FROM universities WHERE id = :id")
     suspend fun deleteUniversityById(id: String)
@@ -44,6 +50,9 @@ interface AdmissionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertTransportRoutes(items: List<TransportEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingTransportRoutes(items: List<TransportEntity>)
+
     @Query("DELETE FROM transport_routes WHERE id = :id")
     suspend fun deleteTransportById(id: String)
 
@@ -55,6 +64,9 @@ interface AdmissionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertContacts(items: List<ContactEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingContacts(items: List<ContactEntity>)
 
     @Query("DELETE FROM emergency_contacts WHERE id = :id")
     suspend fun deleteContactById(id: String)

@@ -40,6 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +54,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.ReminderEntity
 import com.example.data.model.AdmissionCategory
 import com.example.data.model.AdmissionNotice
@@ -61,6 +66,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.NoticeCard
 import com.example.utils.MapAndShareHelper
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoticesScreen(
     notices: List<AdmissionNotice>,
@@ -69,9 +75,13 @@ fun NoticesScreen(
     searchQuery: String,
     selectedCategory: String,
     onlyBookmarked: Boolean,
+    statusFilter: String,
+    activeCount: Int,
+    closedCount: Int,
     onSearchChange: (String) -> Unit,
     onSelectCategory: (String) -> Unit,
     onToggleOnlyBookmarked: () -> Unit,
+    onSelectStatusFilter: (String) -> Unit,
     onNoticeClick: (AdmissionNotice) -> Unit,
     onToggleBookmark: (AdmissionNotice) -> Unit,
     onRequestReminder: (AdmissionNotice) -> Unit,
@@ -101,6 +111,36 @@ fun NoticesScreen(
                     .fillMaxWidth()
                     .testTag("notices_search_input")
             )
+
+            Spacer(modifier = Modifier.height(10.dp))
+            val statusOptions = listOf(
+                Triple("ACTIVE", "চলমান ($activeCount)", "status_active"),
+                Triple("CLOSED", "মেয়াদোত্তীর্ণ ($closedCount)", "status_closed"),
+                Triple("ALL", "সব (${activeCount + closedCount})", "status_all")
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                statusOptions.forEachIndexed { index, (key, label, tag) ->
+                    SegmentedButton(
+                        selected = statusFilter == key,
+                        onClick = { onSelectStatusFilter(key) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = statusOptions.size
+                        ),
+                        icon = {},
+                        modifier = Modifier.testTag(tag),
+                        label = {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(10.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

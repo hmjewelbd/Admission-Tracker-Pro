@@ -66,6 +66,7 @@ import com.example.data.remote.configureAppCheck
 import com.example.notifications.NotificationHelper
 import com.example.sync.AdmissionSyncJobService
 import com.example.ui.AdmissionViewModel
+import com.example.ui.isNoticeExpired
 import com.example.ui.screens.AdminAndSettingsScreen
 import com.example.ui.screens.CampusMapScreen
 import com.example.ui.screens.DashboardScreen
@@ -147,6 +148,7 @@ fun AdmissionTrackerApp() {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
     val onlyBookmarked by viewModel.onlyBookmarked.collectAsStateWithLifecycle()
+    val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
     val syncState by viewModel.syncState.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val managedUsers by viewModel.managedUsers.collectAsStateWithLifecycle()
@@ -272,10 +274,9 @@ fun AdmissionTrackerApp() {
                                         viewModel.setThemeMode(next)
                                     },
                                     onSyncNow = { viewModel.syncFromWebsites(authState.isAdmin) },
-                                    onOpenNoticesFilter = { bookmarked ->
-                                        if (bookmarked != onlyBookmarked) {
-                                            viewModel.toggleOnlyBookmarked()
-                                        }
+                                    onOpenNoticesFilter = { bookmarked, status ->
+                                        viewModel.setOnlyBookmarked(bookmarked)
+                                        viewModel.selectStatusFilter(status)
                                         navController.navigate(Routes.NOTICES) {
                                             popUpTo(navController.graph.findStartDestination().id) {
                                                 saveState = true
@@ -294,6 +295,10 @@ fun AdmissionTrackerApp() {
                             }
 
                             composable(Routes.NOTICES) {
+                                val activeCount = remember(notices) {
+                                    notices.count { !isNoticeExpired(it) }
+                                }
+                                val closedCount = notices.size - activeCount
                                 NoticesScreen(
                                     notices = filteredNotices,
                                     bookmarkedIds = bookmarkedIds,
@@ -301,9 +306,13 @@ fun AdmissionTrackerApp() {
                                     searchQuery = searchQuery,
                                     selectedCategory = selectedCategory,
                                     onlyBookmarked = onlyBookmarked,
+                                    statusFilter = statusFilter,
+                                    activeCount = activeCount,
+                                    closedCount = closedCount,
                                     onSearchChange = viewModel::updateSearchQuery,
                                     onSelectCategory = viewModel::selectCategory,
                                     onToggleOnlyBookmarked = viewModel::toggleOnlyBookmarked,
+                                    onSelectStatusFilter = viewModel::selectStatusFilter,
                                     onNoticeClick = { selectedNotice = it },
                                     onToggleBookmark = { viewModel.toggleBookmark(it) },
                                     onRequestReminder = { selectedNotice = it },

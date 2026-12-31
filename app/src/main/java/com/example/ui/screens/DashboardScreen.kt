@@ -26,8 +26,8 @@ import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
@@ -61,6 +61,7 @@ import com.example.data.model.ThemeMode
 import com.example.ui.WebSyncState
 import com.example.ui.components.DeadlinePill
 import com.example.ui.components.NoticeCard
+import com.example.ui.isNoticeExpired
 import com.example.utils.DateUtils
 
 @Composable
@@ -73,7 +74,7 @@ fun DashboardScreen(
     themeMode: ThemeMode,
     onToggleTheme: () -> Unit,
     onSyncNow: () -> Unit,
-    onOpenNoticesFilter: (bookmarkedOnly: Boolean) -> Unit,
+    onOpenNoticesFilter: (bookmarkedOnly: Boolean, statusFilter: String) -> Unit,
     onNoticeClick: (AdmissionNotice) -> Unit,
     onToggleBookmark: (AdmissionNotice) -> Unit,
     onToggleReminder: (AdmissionNotice) -> Unit,
@@ -82,15 +83,15 @@ fun DashboardScreen(
     onShareNotice: (AdmissionNotice) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val upcomingSorted = notices.sortedBy {
-        DateUtils.daysUntil(it.applicationDeadline)?.let { d -> if (d < 0) 9999L else d } ?: 9998L
+    val activeNotices = notices.filter { !isNoticeExpired(it) }
+    val upcomingSorted = activeNotices.sortedBy {
+        DateUtils.daysUntil(it.applicationDeadline) ?: 9998L
     }
-    val nextSpotlight = upcomingSorted.firstOrNull {
-        (DateUtils.daysUntil(it.applicationDeadline) ?: -1L) >= 0L
-    } ?: upcomingSorted.firstOrNull()
+    val nextSpotlight = upcomingSorted.firstOrNull()
 
-    val openCount = notices.count { (DateUtils.daysUntil(it.applicationDeadline) ?: -1L) >= 0L }
-    val urgentCount = notices.count {
+    val openCount = activeNotices.size
+    val closedCount = notices.size - openCount
+    val urgentCount = activeNotices.count {
         val d = DateUtils.daysUntil(it.applicationDeadline)
         d != null && d in 0L..7L
     }
@@ -283,10 +284,10 @@ fun DashboardScreen(
             ) {
                 MetricTile(
                     icon = Icons.Outlined.EventAvailable,
-                    label = "আবেদন চলছে",
+                    label = "চলমান",
                     value = "$openCount",
                     tint = MaterialTheme.colorScheme.primary,
-                    onClick = { onOpenNoticesFilter(false) },
+                    onClick = { onOpenNoticesFilter(false, "ACTIVE") },
                     modifier = Modifier.weight(1f)
                 )
                 MetricTile(
@@ -294,7 +295,7 @@ fun DashboardScreen(
                     label = "৭ দিনে শেষ",
                     value = "$urgentCount",
                     tint = MaterialTheme.colorScheme.tertiary,
-                    onClick = { onOpenNoticesFilter(false) },
+                    onClick = { onOpenNoticesFilter(false, "ACTIVE") },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -308,15 +309,15 @@ fun DashboardScreen(
                     label = "বুকমার্ক",
                     value = "${bookmarkedIds.size}",
                     tint = MaterialTheme.colorScheme.secondary,
-                    onClick = { onOpenNoticesFilter(true) },
+                    onClick = { onOpenNoticesFilter(true, "ALL") },
                     modifier = Modifier.weight(1f)
                 )
                 MetricTile(
-                    icon = Icons.Outlined.NotificationsActive,
-                    label = "রিমাইন্ডার",
-                    value = "${reminders.size}",
-                    tint = MaterialTheme.colorScheme.primary,
-                    onClick = { onOpenNoticesFilter(false) },
+                    icon = Icons.Outlined.EventBusy,
+                    label = "মেয়াদোত্তীর্ণ",
+                    value = "$closedCount",
+                    tint = MaterialTheme.colorScheme.outline,
+                    onClick = { onOpenNoticesFilter(false, "CLOSED") },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -375,7 +376,7 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .clickable { onOpenNoticesFilter(false) }
+                        .clickable { onOpenNoticesFilter(false, "ACTIVE") }
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                 )
             }

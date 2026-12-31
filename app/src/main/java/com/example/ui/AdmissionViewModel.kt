@@ -62,6 +62,17 @@ data class WebSyncState(
     val discoveredCount: Int = 0
 )
 
+fun isNoticeExpired(notice: AdmissionNotice): Boolean =
+    notice.status.equals("CLOSED", ignoreCase = true) ||
+        (DateUtils.daysUntil(notice.applicationDeadline) ?: 0L) < 0L
+
+private data class NoticeFilter(
+    val query: String,
+    val category: String,
+    val bookmarkedOnly: Boolean,
+    val statusFilter: String
+)
+
 class AdmissionViewModel(
     private val appContext: Context,
     private val database: AppDatabase,
@@ -119,25 +130,57 @@ class AdmissionViewModel(
     private val _onlyBookmarked = MutableStateFlow(false)
     val onlyBookmarked: StateFlow<Boolean> = _onlyBookmarked.asStateFlow()
 
+    private val _statusFilter = MutableStateFlow("ACTIVE")
+    val statusFilter: StateFlow<String> = _statusFilter.asStateFlow()
+
+    private val noticeFilter = combine(
+        _searchQuery,
+        _selectedCategory,
+        _onlyBookmarked,
+        _statusFilter
+    ) { query, cat, bookmarkedOnly, status ->
+        NoticeFilter(query, cat, bookmarkedOnly, status)
+    }
+
     val filteredNotices: StateFlow<List<AdmissionNotice>> = combine(
         notices,
         bookmarkedIds,
-        _searchQuery,
-        _selectedCategory,
-        _onlyBookmarked
-    ) { all, bookmarks, query, cat, bookmarkedOnly ->
-        val q = query.trim().lowercase()
-        all.filter { item ->
-            val matchesBookmarked = !bookmarkedOnly || item.id in bookmarks
-            val matchesCategory = cat == "ALL" || item.category.equals(cat, ignoreCase = true)
+        noticeFilter
+    ) { all, bookmarks, filter ->
+        val q = filter.query.trim().lowercase()
+        val matched = all.filter { item ->
+            val expired = isNoticeExpired(item)
+            val matchesStatus = when (filter.statusFilter) {
+                "ACTIVE" -> !expired
+                "CLOSED" -> expired
+                else -> true
+            }
+            val matchesBookmarked = !filter.bookmarkedOnly || item.id in bookmarks
+            val matchesCategory = filter.category == "ALL" ||
+                item.category.equals(filter.category, ignoreCase = true)
             val matchesQuery = q.isBlank() ||
                 item.title.lowercase().contains(q) ||
                 item.universityName.lowercase().contains(q) ||
                 item.universityShort.lowercase().contains(q) ||
                 item.unit.lowercase().contains(q) ||
                 item.summary.lowercase().contains(q)
-            matchesBookmarked && matchesCategory && matchesQuery
-        }.sortedBy { DateUtils.daysUntil(it.applicationDeadline)?.let { d -> if (d < 0) 9999L else d } ?: 9998L }
+            matchesStatus && matchesBookmarked && matchesCategory && matchesQuery
+        }
+        if (filter.statusFilter == "CLOSED") {
+            matched.sortedByDescending { it.applicationDeadline }
+        } else {
+            matched.sortedWith(
+                compareBy<AdmissionNotice> { isNoticeExpired(it) }
+                    .thenBy { item ->
+                        if (isNoticeExpired(item)) {
+                            Long.MAX_VALUE
+                        } else {
+                            DateUtils.daysUntil(item.applicationDeadline) ?: 9998L
+                        }
+                    }
+                    .thenByDescending { it.applicationDeadline }
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     private val _authState = MutableStateFlow(
@@ -298,6 +341,14 @@ class AdmissionViewModel(
 
     fun toggleOnlyBookmarked() {
         _onlyBookmarked.value = !_onlyBookmarked.value
+    }
+
+    fun setOnlyBookmarked(enabled: Boolean) {
+        _onlyBookmarked.value = enabled
+    }
+
+    fun selectStatusFilter(status: String) {
+        _statusFilter.value = status
     }
 
     fun setThemeMode(mode: ThemeMode) {

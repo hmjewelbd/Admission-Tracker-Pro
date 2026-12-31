@@ -24,18 +24,10 @@ abstract class AppDatabase : RoomDatabase() {
 
     suspend fun ensureSeeded() {
         val dao = admissionDao()
-        if (dao.countNotices() == 0) {
-            dao.upsertNotices(SeedDataProvider.initialNotices())
-        }
-        if (dao.countUniversities() == 0) {
-            dao.upsertUniversities(SeedDataProvider.initialUniversities())
-        }
-        if (dao.countTransportRoutes() == 0) {
-            dao.upsertTransportRoutes(SeedDataProvider.initialTransportRoutes())
-        }
-        if (dao.countContacts() == 0) {
-            dao.upsertContacts(SeedDataProvider.initialContacts())
-        }
+        dao.insertMissingNotices(SeedDataProvider.initialNotices())
+        dao.insertMissingUniversities(SeedDataProvider.initialUniversities())
+        dao.insertMissingTransportRoutes(SeedDataProvider.initialTransportRoutes())
+        dao.insertMissingContacts(SeedDataProvider.initialContacts())
     }
 
     companion object {

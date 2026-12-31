@@ -19,11 +19,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,10 +59,27 @@ fun CampusMapScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    var searchQuery by remember { mutableStateOf("") }
+    val filteredUniversities = remember(universities, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isBlank()) {
+            universities
+        } else {
+            universities.filter { uni ->
+                uni.name.lowercase().contains(q) ||
+                    uni.shortName.lowercase().contains(q) ||
+                    uni.city.lowercase().contains(q) ||
+                    uni.address.lowercase().contains(q)
+            }
+        }
+    }
     var selectedId by remember(universities) {
         mutableStateOf(universities.firstOrNull()?.id.orEmpty())
     }
-    val selected = universities.firstOrNull { it.id == selectedId } ?: universities.firstOrNull()
+    val selected = filteredUniversities.firstOrNull { it.id == selectedId }
+        ?: filteredUniversities.firstOrNull()
+        ?: universities.firstOrNull { it.id == selectedId }
+        ?: universities.firstOrNull()
     var distanceKm by remember(selected?.id) {
         mutableStateOf(
             selected?.let {
@@ -99,19 +119,48 @@ fun CampusMapScreen(
     ) {
         item {
             Text(
-                text = "ক্যাম্পাস ম্যাপ",
+                text = "ক্যাম্পাস ম্যাপ (${universities.size})",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(universities, key = { it.id }) { uni ->
-                    FilterChip(
-                        selected = uni.id == selected.id,
-                        onClick = { selectedId = uni.id },
-                        label = { Text(uni.shortName) },
-                        modifier = Modifier.testTag("campus_chip_${uni.id}")
-                    )
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("ক্যাম্পাস বা শহর খুঁজুন") },
+                leadingIcon = {
+                    Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotBlank()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(imageVector = Icons.Outlined.Clear, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("campus_search_input")
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            if (filteredUniversities.isEmpty()) {
+                Text(
+                    text = "কোনো ক্যাম্পাস পাওয়া যায়নি",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filteredUniversities, key = { it.id }) { uni ->
+                        FilterChip(
+                            selected = uni.id == selected.id,
+                            onClick = { selectedId = uni.id },
+                            label = { Text(uni.shortName) },
+                            modifier = Modifier.testTag("campus_chip_${uni.id}")
+                        )
+                    }
                 }
             }
         }
